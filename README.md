@@ -9,10 +9,10 @@ Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webb
 - **Storlek**: anges som versalhöjd i mm eller som textens totala bredd.
 - **Lager**: bas med kant runt texten, valfritt mellanlager och text överst. Varje lager har egen färg och höjd, och texten kan få en färg per rad.
 - **Ögla i jämvikt**: appen räknar ut tyngdpunkten för hela 3D-volymen och lägger öglan på linjen genom den. Med öglan upptill hänger taggen vågrätt, med vänster eller höger hänger den lodrätt. Vyn *Hänger* visar hur den kommer att hänga.
-- **Dricksglas**:
-  - *Krok*: en separat J-krok hakas över glaskanten och taggen hänger på den, med öglan rakt ovanför tyngdpunkten. Kroken skrivs ut liggande så att lagren går längs böjen och den blir stark.
-  - *På kanten*: taggen får en slits under tyngdpunkten och står upprätt på glaskanten. Ett litet grepp vid öppningen gör att den klämmer.
-  - Glasets godstjocklek och spel går att ställa in.
+- **Dricksglas**: en fjäderklämma griper tag om glaskanten. En rundad båge sitter på kanten, benen smalnar av till en klämpunkt som är lite smalare än glaset (*grepp*, standard 0,6 mm) och spetsarna vidgar sig så att klämman går lätt att trycka på. Benen fjädrar isär och nyper glaset.
+  - *Krok*: klämman är en separat krok som skrivs ut liggande, så att lagren följer böjen. Taggen hänger på krokens nedre del med öglan rakt ovanför tyngdpunkten, så den hänger rakt utanför glaset.
+  - *På kanten*: klämman byggs in i taggen rakt under tyngdpunkten, och taggen står upprätt på kanten som en skylt.
+  - Glasets godstjocklek, grepp, klämmans djup och benens tjocklek går att ställa in.
 - **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer), STL per färg i en zip, och batch med många namn på en gång.
 
 ## Kom igång utan installation

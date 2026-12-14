@@ -141,10 +141,10 @@
         </div>
 
         <div data-show="glassMode=hook">
-          <p class="note">En separat J-krok hakas över glaskanten. Taggen hänger på kroken med öglan rakt ovanför tyngdpunkten, så den hänger rakt utanför glaset. Kroken skrivs ut liggande och blir stark.</p>
+          <p class="note">En separat klämkrok trycks ner över glaskanten. Benen smalnar av och nyper tag om glaset, och taggen hänger på krokens nedre del med öglan rakt ovanför tyngdpunkten. Kroken skrivs ut liggande så att lagren följer böjen.</p>
         </div>
         <div data-show="glassMode=stand">
-          <p class="note">Taggen får en slits under tyngdpunkten och träs på glaskanten, så den står upprätt som en skylt.</p>
+          <p class="note">Klämman byggs in i taggen rakt under tyngdpunkten. Den trycks ner på glaskanten, nyper tag och taggen står upprätt som en skylt.</p>
         </div>
 
         <div data-show="loopVisible">
@@ -160,25 +160,20 @@
           <label class="field">Glasets godstjocklek <output></output>
             <input type="range" data-key="glassThickness" min="1" max="7" step="0.1" data-unit="mm" />
           </label>
-          <label class="field">Spel <output></output>
-            <input type="range" data-key="glassClearance" min="0" max="1.2" step="0.05" data-unit="mm" />
+          <p class="note small">Vinglas har ofta 1–2 mm, vanliga dricksglas 2–4 mm. Mät med skjutmått strax under kanten.</p>
+          <label class="field">Grepp, hur mycket smalare än glaset klämman är <output></output>
+            <input type="range" data-key="clampGrip" min="0" max="1.6" step="0.05" data-unit="mm" />
           </label>
-          <p class="note small">Vinglas har ofta 1–2 mm, vanliga dricksglas 2–4 mm. Mät med skjutmått i kanten.</p>
+          <label class="field">Klämmans djup <output></output>
+            <input type="range" data-key="clampDepth" min="4" max="18" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Benens tjocklek (styvare klämma) <output></output>
+            <input type="range" data-key="clampT" min="1.2" max="3.2" step="0.1" data-unit="mm" />
+          </label>
         </div>
         <div data-show="glassMode=hook">
           <label class="field">Krokens längd på utsidan <output></output>
-            <input type="range" data-key="hookOuter" min="8" max="30" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Krokens längd på insidan <output></output>
-            <input type="range" data-key="hookInner" min="4" max="20" step="0.5" data-unit="mm" />
-          </label>
-        </div>
-        <div data-show="glassMode=stand">
-          <label class="field">Slitsens djup <output></output>
-            <input type="range" data-key="standDepth" min="5" max="20" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Grepp (klämmer mot glaset) <output></output>
-            <input type="range" data-key="standGrip" min="0" max="1" step="0.05" data-unit="mm" />
+            <input type="range" data-key="hookOuter" min="12" max="40" step="0.5" data-unit="mm" />
           </label>
         </div>
       </section>

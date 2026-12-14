@@ -49,3 +49,29 @@ describe('buildTag', () => {
     expect(Math.abs(r.stand.x - r.com.x)).toBeLessThan(0.05);
   });
 });
+
+import { intersect, rect, shapes } from '../src/geom/clip.js';
+
+function gapAt(paths, cx, y) {
+  const cut = intersect(paths, rect(cx - 15, y - 0.02, cx + 15, y + 0.02));
+  const xs = shapes(cut).map((s) => { const v = s.outer.map((p) => p[0]); return [Math.min(...v), Math.max(...v)]; }).sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < xs.length - 1; i++) if (xs[i][1] < cx && xs[i + 1][0] > cx) return xs[i + 1][0] - xs[i][1];
+  return null;
+}
+
+describe('glass clamp', () => {
+  it('stand clamp pinches narrower than the glass and opens wider at the tips', () => {
+    const r = buildTag(script, { text: 'Lisa', glassMode: 'stand', glassThickness: 3, clampGrip: 0.6, clampDepth: 9 });
+    const base = r.parts.find((p) => p.role === 'base').paths;
+    const pinchY = r.stand.rimY + 0.2 - (1.5 + 0.4) - 9;
+    expect(gapAt(base, r.stand.x, pinchY)).toBeCloseTo(2.4, 1);
+    expect(gapAt(base, r.stand.x, r.stand.rimY - 2)).toBeGreaterThan(3);
+    expect(gapAt(base, r.stand.x, pinchY - 2.5)).toBeGreaterThan(3);
+  });
+  it('hook clamp pinches narrower than the glass', () => {
+    const r = buildTag(script, { text: 'Lisa', glassMode: 'hook', glassThickness: 2, clampGrip: 0.5 });
+    expect(r.hook.pinchGap).toBeCloseTo(1.5, 5);
+    const hook = r.parts.find((p) => p.role === 'hook');
+    expect(hook.paths.length).toBeGreaterThan(0);
+  });
+});

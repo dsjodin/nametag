@@ -275,8 +275,8 @@ function renderInfo(tag) {
     rows.push(`Öglan sitter rakt ${tag.loop.dirDeg === 90 ? 'ovanför' : 'i linje med'} tyngdpunkten · ${txt}`);
     rows.push(`Hål <b>Ø ${fmt(tag.loop.r * 2)} mm</b>`);
   }
-  if (tag.stand) rows.push(`Slitsen <b>${fmt(tag.stand.gap, 2)} mm</b> sitter under tyngdpunkten, taggen står upprätt på kanten`);
-  if (tag.hook) rows.push('Kroken ligger bredvid taggen på plattan. Skriv ut båda och träd taggen på krokens nedre del.');
+  if (tag.stand) rows.push(`Klämman nyper på <b>${fmt(tag.stand.gap, 2)} mm</b> och sitter under tyngdpunkten, så taggen står upprätt på kanten`);
+  if (tag.hook) rows.push(`Klämkroken nyper på <b>${fmt(tag.hook.pinchGap, 2)} mm</b> och ligger bredvid taggen på plattan. Skriv ut båda och träd taggen på krokens nedre del.`);
   for (const w of tag.warnings) rows.push(`<span class="warn">${escapeHtml(w)}</span>`);
   el.innerHTML = rows.join('<br>');
 }

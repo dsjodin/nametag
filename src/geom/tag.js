@@ -1,7 +1,7 @@
 // Builds a complete name tag: layers, loop placed over the centre of mass,
 // and the optional drinking-glass attachments.
 import {
-  union, diff, intersect, offset, fillHoles, dropSmall, areaCentroid, bounds, translate,
+  pathFromMm, union, diff, intersect, offset, fillHoles, dropSmall, areaCentroid, bounds, translate,
   circle, rect, bar, stroke, rayFarthest, distToPaths,
 } from './clip.js';
 import { layoutText } from './text.js';
@@ -37,17 +37,14 @@ export const DEFAULTS = {
   loopWall: 2.5,
   glassMode: 'none', // 'none' | 'hook' | 'stand'
   glassThickness: 3,
-  glassClearance: 0.4,
-  standDepth: 10,
-  standLeg: 4,
-  standGrip: 0.3,
-  hookWidth: 3.2,
-  hookBar: 2.6,
-  hookInner: 8,
-  hookOuter: 14,
+  clampGrip: 0.6, // how much narrower than the glass wall the clamp pinches
+  clampDepth: 9, // from the rim down to the pinch
+  clampT: 2, // thickness of the springy clamp legs
+  hookWidth: 4,
+  hookBar: 2.4,
+  hookOuter: 18,
 };
 
-const roundRect = (x0, y0, x1, y1, r) => offset(rect(x0 + r, y0 + r, x1 - r, y1 - r), r);
 
 /** Centre of mass of extruded parts (uniform density) in the XY plane. */
 export function centreOfMass(parts) {
@@ -93,26 +90,55 @@ export function placeLoop(B, com, dirDeg, r, wall) {
   return { p, r, R, tab, hole: circle(p.x, p.y, r), u };
 }
 
-/** J-shaped glass hook in its own coordinates: x radial (glass outer wall at x = 0), rim top at y = 0. */
-export function hookPaths(S, tagThickness) {
-  const g = S.glassThickness, c = S.glassClearance, t = S.hookBar;
-  const xi = -g - c / 2 - t / 2;
-  const xo = c / 2 + t / 2;
-  const ytop = t / 2 + 0.1;
-  const barLen = tagThickness + 4;
-  const barY = -S.hookOuter;
-  const tipH = 4.5;
-  const pts = [
-    [xi, -S.hookInner],
-    [xi, ytop],
-    [xo, ytop],
-    [xo, barY],
-    [xo + barLen, barY],
-    [xo + barLen, barY + tipH],
-  ];
+/**
+ * Spring clamp for a glass wall, in local coordinates: wall centred on x = 0, rim top at y = 0.
+ * A rounded arch sits on the rim, the legs converge to a pinch that is `grip` narrower than the
+ * wall, and the tips flare out so the clamp is easy to push on. The legs bend open and grip the glass.
+ */
+export function clampProfile(g, grip, depth, t) {
+  const ra = g / 2 + 0.4; // seat: a little wider than the wall
+  const yc = 0.2 - ra; // centre of the arch
+  const R = ra + t / 2; // arch centreline radius
+  const pin = Math.max(0.2, g / 2 - grip / 2); // inner surface at the pinch
+  const yp = yc - Math.max(depth, 3);
+  const flare = 1.4, flareH = 3;
+  const arch = [];
+  const n = 24;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI - (Math.PI * i) / n;
+    arch.push([R * Math.cos(a), yc + R * Math.sin(a)]);
+  }
+  const slot = union(
+    circle(0, yc, ra),
+    [pathFromMm([[-ra, yc], [ra, yc], [pin, yp], [pin + flare, yp - flareH], [pin + flare + 8, yp - flareH - 30],
+      [-(pin + flare + 8), yp - flareH - 30], [-(pin + flare), yp - flareH], [-pin, yp]])],
+  );
   return {
-    paths: stroke(pts, t, true),
-    info: { xo, barY, barTop: barY + t / 2, barLen, t },
+    ra, yc, R, yp, pin, flare, flareH, arch, slot,
+    left: [[-(pin + flare + t / 2), yp - flareH], [-(pin + t / 2), yp]],
+    right: [[pin + t / 2, yp], [pin + flare + t / 2, yp - flareH]],
+    top: 0.2 + t, // outer top of the arch
+  };
+}
+
+/** Glass hook: spring clamp over the rim, outer leg down to a bar the tag hangs on.
+ * Coordinates: x radial (glass outer surface at x = 0), rim top at y = 0. */
+export function hookPaths(S, tagThickness) {
+  const g = S.glassThickness, t = S.clampT, tb = S.hookBar;
+  const c = clampProfile(g, S.clampGrip, S.clampDepth, t);
+  const sx = -g / 2; // shift from wall-centred to outer-surface coordinates
+  const mv = (pts) => pts.map(([x, y]) => [x + sx, y]);
+  // Clamp: inner tip → inner pinch → arch → outer pinch → outward lead-in.
+  const outerLead = [c.pin + t / 2 + 1.2, c.yp - 3];
+  const clampPath = mv([...c.left, ...c.arch, c.right[0], outerLead]);
+  const xo = outerLead[0] + sx;
+  const barY = Math.min(-S.hookOuter, c.yp - 7);
+  const barLen = tagThickness + 4;
+  const tipH = 4.5;
+  const hangPath = [[xo, outerLead[1]], [xo, barY], [xo + barLen, barY], [xo + barLen, barY + tipH]];
+  return {
+    paths: union(stroke(clampPath, t, true), stroke(hangPath, tb, true)),
+    info: { xo, barY, barTop: barY + tb / 2, barLen, t: tb, pinchGap: 2 * c.pin },
   };
 }
 
@@ -202,22 +228,20 @@ export function buildTag(font, input) {
   let hook = null;
 
   if (S.glassMode === 'stand') {
-    const g = S.glassThickness + S.glassClearance;
-    const W = g + 2 * S.standLeg;
+    // The same spring clamp, built into the tag right under the centre of mass so it stands upright.
+    const g = S.glassThickness, t = S.clampT;
+    const c = clampProfile(g, S.clampGrip, S.clampDepth, t);
     const cx = com0.x;
-    const inter = intersect(B, rect(cx - W / 2, -1e4, cx + W / 2, 1e4));
+    const half = c.R + t / 2;
+    const inter = intersect(B, rect(cx - half, -1e4, cx + half, 1e4));
     const yb = (inter.length ? bounds(inter) : bounds(B)).minY;
-    const block = roundRect(cx - W / 2, yb - S.standDepth, cx + W / 2, yb + 3, 1.5);
-    base = union(B, block);
-    const slot = union(rect(cx - g / 2, yb - S.standDepth - 1, cx + g / 2, yb - g / 2), circle(cx, yb - g / 2, g / 2));
-    base = diff(base, slot);
-    if (S.standGrip > 0) {
-      const nr = 1.2;
-      const ny = yb - S.standDepth + 2.2;
-      const off = g / 2 + nr - S.standGrip / 2;
-      base = union(base, union(circle(cx - off, ny, nr), circle(cx + off, ny, nr)));
-    }
-    stand = { x: cx, rimY: yb, gap: g };
+    const oy = yb - c.top - 0.3; // rim position in tag coordinates
+    const at = (pts) => pts.map(([x, y]) => [x + cx, y + oy]);
+    const connector = rect(cx - half, c.yc + oy, cx + half, yb + 3);
+    const legs = stroke(at([...c.left, ...c.arch, ...c.right]), t, true);
+    const slot = translate(c.slot, cx, oy);
+    base = diff(union(union(B, connector), legs), slot);
+    stand = { x: cx, rimY: oy, gap: 2 * c.pin };
   } else if (S.glassMode === 'hook' || S.loopEnabled) {
     let r = S.holeDiameter / 2;
     const tagThickness = zt;
