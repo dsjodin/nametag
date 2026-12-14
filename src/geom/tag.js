@@ -43,7 +43,8 @@ export const DEFAULTS = {
   hookWidth: 4,
   hookBar: 2.4,
   hookOuter: 18,
-  hookTip: 8, // how far the tip of the J rises, so the tag does not slip off
+  hookTip: 5, // straight rise of the J before the tip curls inward
+  hookGap: 4, // opening between the curled tip and the hook's leg, for threading the tag on
 };
 
 
@@ -124,7 +125,31 @@ export function clampProfile(g, grip, depth, t) {
 
 /** Radius of the J curve the tag hangs on: wide enough for the tag's thickness plus some play. */
 export function hookCurveRadius(S, tagThickness) {
-  return Math.max(5, (tagThickness + 4 + S.hookBar) / 2);
+  return Math.max(6, (tagThickness + 4 + S.hookBar) / 2);
+}
+
+/**
+ * Inward curl at the end of the J: an arc that starts going up at (x, y) and bends back toward
+ * the leg at legX. Its end stays `gap` (surface to surface) away from the leg.
+ */
+export function curlTip(x, y, legX, tb, gap) {
+  const room = x - legX - tb - gap; // how far the tip may move inward
+  let sweep = (135 * Math.PI) / 180;
+  let rc = room / (1 - Math.cos(sweep));
+  if (rc < 1.6) {
+    // Not much room: a smaller, gentler curl.
+    rc = 1.6;
+    sweep = Math.acos(Math.max(-1, Math.min(1, 1 - Math.max(0, room) / rc)));
+  }
+  const cx = x - rc;
+  const points = [];
+  const n = 24;
+  for (let i = 1; i <= n; i++) {
+    const a = (sweep * i) / n;
+    points.push([cx + rc * Math.cos(a), y + rc * Math.sin(a)]);
+  }
+  const end = points[points.length - 1];
+  return { points, gap: end[0] - legX - tb, top: y + (sweep >= Math.PI / 2 ? rc : rc * Math.sin(sweep)) };
 }
 
 /** How far a curved wire of radius R bends away from straight over a hole of length L. */
@@ -152,10 +177,13 @@ export function hookPaths(S, tagThickness) {
     const a = Math.PI + (Math.PI * i) / n; // left side, through the bottom, to the right side
     curve.push([xo + rj + rj * Math.cos(a), y0 + rj * Math.sin(a)]);
   }
-  const hangPath = [[xo, outerLead[1]], ...curve, [xo + 2 * rj, y0 + tipH]];
+  // The tip rises, then curls inward over the curve like a fish hook. The curl is sized so that
+  // the opening between its end and the leg stays hookGap wide, enough to thread the tag on.
+  const tip = curlTip(xo + 2 * rj, y0 + tipH, xo, tb, S.hookGap);
+  const hangPath = [[xo, outerLead[1]], ...curve, [xo + 2 * rj, y0 + tipH], ...tip.points];
   return {
     paths: union(stroke(clampPath, t, true), stroke(hangPath, tb, true)),
-    info: { xo, barY, barTop: barY + tb / 2, hangX: xo + rj, radius: rj, t: tb, pinchGap: 2 * c.pin },
+    info: { xo, barY, barTop: barY + tb / 2, hangX: xo + rj, radius: rj, t: tb, pinchGap: 2 * c.pin, tipGap: tip.gap, tipTop: tip.top },
   };
 }
 

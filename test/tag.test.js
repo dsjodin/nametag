@@ -77,18 +77,23 @@ describe('glass clamp', () => {
 });
 
 describe('hook tip', () => {
-  it('a longer tip makes the hook taller', () => {
-    const h = (tip) => {
-      const r = buildTag(script, { text: 'Ava', glassMode: 'hook', hookTip: tip });
-      return r.parts.find((p) => p.role === 'hook');
-    };
-    const top = (part) => {
-      // highest point of the curve's tip: right-most part of the hook
-      let best = -Infinity, bx = -Infinity;
-      for (const path of part.paths) for (const q of path) if (q.X > bx + 1) { bx = q.X; }
-      for (const path of part.paths) for (const q of path) if (q.X > bx - 3000 && q.Y / 1000 > best) best = q.Y / 1000;
-      return best;
-    };
-    expect(top(h(12)) - top(h(4))).toBeCloseTo(8, 0);
+  const hook = (o) => buildTag(script, { text: 'Ava', glassMode: 'hook', ...o });
+  const topRight = (r) => {
+    const part = r.parts.find((p) => p.role === 'hook');
+    let best = -Infinity;
+    for (const path of part.paths) for (const q of path) if (q.X / 1000 > r.hook.hangX && q.Y / 1000 > best) best = q.Y / 1000;
+    return best;
+  };
+  it('a longer straight part makes the tip taller', () => {
+    expect(topRight(hook({ hookTip: 10 })) - topRight(hook({ hookTip: 3 }))).toBeCloseTo(7, 0);
+  });
+  it('the tip curls inward but keeps the opening to the leg', () => {
+    const r = hook({ hookGap: 4 });
+    expect(r.hook.tipGap).toBeCloseTo(4, 1);
+    const part = r.parts.find((p) => p.role === 'hook');
+    // the curl reaches left of the J's right side, i.e. over the curve
+    const xs = [];
+    for (const path of part.paths) for (const q of path) if (q.Y / 1000 > r.hook.tipTop - 1) xs.push(q.X / 1000);
+    expect(Math.min(...xs)).toBeLessThan(r.hook.hangX + r.hook.radius - 2);
   });
 });
