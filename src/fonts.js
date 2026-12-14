@@ -19,15 +19,27 @@ export const FONTS = [
   { id: 'Righteous-Regular', name: 'Righteous', kind: 'Lekfull' },
 ];
 
+// The font files are bundled into the app itself (base64 inside JavaScript
+// chunks), so nothing has to be fetched as a separate file at runtime. Each
+// font is its own chunk and is only loaded when it is needed.
+const bundled = import.meta.glob('./assets/fonts/*.ttf', { query: '?inline', import: 'default' });
+
 const cache = new Map();
-const base = import.meta.env?.BASE_URL ?? './';
+
+function dataUrlToBuffer(url) {
+  const b64 = url.slice(url.indexOf(',') + 1);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
 
 export async function loadFont(id) {
   if (cache.has(id)) return cache.get(id);
   const p = (async () => {
-    const res = await fetch(`${base}fonts/${id}.ttf`);
-    if (!res.ok) throw new Error(`Kunde inte ladda fonten ${id}`);
-    const buf = await res.arrayBuffer();
+    const load = bundled[`./assets/fonts/${id}.ttf`];
+    if (!load) throw new Error(`Fonten ${id} finns inte i paketet`);
+    const buf = dataUrlToBuffer(await load());
     registerCssFont(id, buf);
     return opentype.parse(buf);
   })();

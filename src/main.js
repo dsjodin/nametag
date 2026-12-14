@@ -18,7 +18,16 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = (v, d = 1) => Number(v).toLocaleString('sv-SE', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
-const viewer = new Viewer($('#viewer'));
+// The 3D preview needs WebGL. Without it the rest of the app (fonts, settings,
+// export) still works and the preview area explains why it is empty.
+let viewer;
+try {
+  viewer = new Viewer($('#viewer'));
+} catch (err) {
+  console.warn('3D-förhandsvisningen kunde inte starta', err);
+  $('#viewer').innerHTML = '<p class="no3d">3D-förhandsvisningen kräver WebGL, som inte är tillgängligt i den här webbläsaren. Du kan fortfarande ställa in och exportera taggen.</p>';
+  viewer = { mode: 'print', setMode(m) { this.mode = m; }, setTag() {}, fit() {} };
+}
 let current = null;
 
 // ---------- bindings ----------

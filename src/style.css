@@ -74,6 +74,7 @@ button.link { border: 0; background: none; color: var(--muted); font-size: 12px;
 .stage { position: relative; min-width: 0; }
 .viewer { position: absolute; inset: 0; }
 .viewer canvas { display: block; }
+.no3d { max-width: 380px; margin: 120px auto 0; padding: 0 20px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .toolbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
 .toolbar .seg { margin: 0; background: rgba(255,255,255,.85); backdrop-filter: blur(6px); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .toolbar .seg button { padding: 7px 14px; white-space: nowrap; }

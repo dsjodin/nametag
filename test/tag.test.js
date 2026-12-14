@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import opentype from 'opentype.js';
 import { buildTag } from '../src/geom/tag.js';
 
-const load = (f) => { const b = fs.readFileSync(`public/fonts/${f}.ttf`); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const load = (f) => { const b = fs.readFileSync(`src/assets/fonts/${f}.ttf`); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const script = load('LeckerliOne-Regular');
 const bold = load('LuckiestGuy-Regular');
 

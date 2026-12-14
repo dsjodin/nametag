@@ -5,7 +5,7 @@ Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webb
 ## Funktioner
 
 - **Text**: en eller flera rader, ♥ och ★ som symboler, å/ä/ö, justering, teckenavstånd och radavstånd.
-- **Fonter**: 15 inbyggda fonter (skrivstil, feta och lekfulla) och möjlighet att ladda upp en egen TTF/OTF/WOFF.
+- **Fonter**: 15 fonter (skrivstil, feta och lekfulla) som är inbakade i själva appen, så att inget behöver hämtas från nätet eller som separata filer. Varje font ligger i en egen del av paketet och laddas först när den behövs. Det går också att ladda upp en egen TTF/OTF/WOFF.
 - **Storlek**: anges som versalhöjd i mm eller som textens totala bredd.
 - **Lager**: bas med kant runt texten, valfritt mellanlager och text överst. Varje lager har egen färg och höjd, och texten kan få en färg per rad.
 - **Ögla i jämvikt**: appen räknar ut tyngdpunkten för hela 3D-volymen och lägger öglan på linjen genom den. Med öglan upptill hänger taggen vågrätt, med vänster eller höger hänger den lodrätt. Vyn *Hänger* visar hur den kommer att hänga.
@@ -54,7 +54,9 @@ En utskrift har inte helt jämn densitet (väggar och topplager är solida, insi
 | `src/export/export.js` | 3MF och STL |
 | `src/viewer.js` | three.js-vy: utskrift, hänger och på glas |
 | `src/main.js` | Gränssnitt och tillstånd |
+| `src/fonts.js` | Fontlista och inladdning av de inbakade fonterna |
+| `src/assets/fonts/` | Fontfilerna och deras licenser |
 
 ## Licenser
 
-Fonterna kommer från [Google Fonts](https://github.com/google/fonts) och används under SIL Open Font License eller Apache 2.0. Licenstexterna finns i `public/fonts/licenses/`.
+Fonterna kommer från [Google Fonts](https://github.com/google/fonts) och används under SIL Open Font License eller Apache 2.0. Licenstexterna finns i `src/assets/fonts/licenses/` och följer med bygget till `dist/fonts/licenses/`.

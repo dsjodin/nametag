@@ -6,7 +6,7 @@ import { buildTag } from '../src/geom/tag.js';
 import { tagMeshes } from '../src/geom/mesh.js';
 import { build3MF, buildSTL } from '../src/export/export.js';
 
-const load = (f) => { const b = fs.readFileSync(`public/fonts/${f}.ttf`); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const load = (f) => { const b = fs.readFileSync(`src/assets/fonts/${f}.ttf`); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
 function watertight({ indices: I }) {
   const edges = new Map();
