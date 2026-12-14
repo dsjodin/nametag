@@ -6,6 +6,22 @@
   <title>Namnbricka</title>
   <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Export till 3MF och STL." />
   <link rel="stylesheet" href="./src/style.css" />
+  <script>
+    // Startup check: if the app has not started after a few seconds, show why on the page.
+    (function () {
+      var errs = [];
+      window.addEventListener('error', function (e) { errs.push((e.message || 'Fel') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+      window.addEventListener('unhandledrejection', function (e) { errs.push(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+      setTimeout(function () {
+        if (window.__ntStarted) return;
+        var box = document.getElementById('bootError');
+        if (!box) return;
+        box.hidden = false;
+        if (location.protocol === 'file:' && !errs.length) { box.textContent = 'Den här filen är källkoden och fungerar bara via npm run dev. Öppna namnbricka.html i samma mapp i stället: den innehåller hela appen och alla fonter och fungerar direkt från disk.'; return; }
+        box.textContent = 'Appen kunde inte starta i den här webbläsaren. ' + (errs.length ? 'Fel: ' + errs.slice(0, 3).join(' | ') : 'Skriptet laddades inte (inga fel rapporterades).') + ' Webbläsare: ' + navigator.userAgent;
+      }, 6000);
+    })();
+  </script>
 </head>
 <body>
   <div class="app">
@@ -14,6 +30,7 @@
         <h1>Namnbricka</h1>
         <p>3D-utskrivbara namnbrickor med ögla i jämvikt</p>
       </header>
+      <p id="bootError" class="boot-error" hidden></p>
 
       <section>
         <h2>Text</h2>

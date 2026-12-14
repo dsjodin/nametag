@@ -74,6 +74,9 @@ button.link { border: 0; background: none; color: var(--muted); font-size: 12px;
 .stage { position: relative; min-width: 0; }
 .viewer { position: absolute; inset: 0; }
 .viewer canvas { display: block; }
+.boot-error { background: #fdecea; color: #8a1c13; border: 1px solid #f5c2bd; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.viewer canvas.flat { display: block; }
+.flat-note { position: absolute; top: 60px; left: 0; right: 0; text-align: center; font-size: 12.5px; color: var(--muted); margin: 0; padding: 0 16px; }
 .no3d { max-width: 380px; margin: 120px auto 0; padding: 0 20px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .toolbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
 .toolbar .seg { margin: 0; background: rgba(255,255,255,.85); backdrop-filter: blur(6px); box-shadow: 0 1px 4px rgba(0,0,0,.08); }

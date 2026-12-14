@@ -4,7 +4,7 @@
   "description": "Skapa 3D-utskrivbara namnbrickor",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node -e \"require('fs').copyFileSync('dist/index.html','namnbricka.html')\"",
     "preview": "vite preview",
     "test": "vitest run"
   },
@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "vite": "^8.4.3",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   },
   "type": "module"

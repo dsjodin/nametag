@@ -15,7 +15,15 @@ Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webb
   - Glasets godstjocklek och spel går att ställa in.
 - **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer), STL per färg i en zip, och batch med många namn på en gång.
 
-## Köra lokalt
+## Kom igång utan installation
+
+Ladda ner repot och dubbelklicka på **`namnbricka.html`**. Filen innehåller hela appen, med alla fonter inbakade, och fungerar direkt från disken utan webbserver eller internet.
+
+`index.html` i samma mapp är källkoden och fungerar bara via `npm run dev`. Öppnar man den direkt blockerar webbläsaren skripten.
+
+Om webbläsaren inte kan starta 3D (WebGL) visas en 2D-vy i stället. Måtten, öglan och exporten fungerar likadant.
+
+## Utveckla
 
 ```bash
 npm install
@@ -25,7 +33,7 @@ npm install
 npm run dev
 ```
 
-Bygg en statisk version till `dist/` (fungerar från vilken webbserver som helst, även GitHub Pages):
+Bygg om `namnbricka.html` (och `dist/index.html`) efter ändringar i koden:
 
 ```bash
 npm run build
@@ -53,6 +61,7 @@ En utskrift har inte helt jämn densitet (väggar och topplager är solida, insi
 | `src/geom/mesh.js` | Extrudering till vattentäta trianglar |
 | `src/export/export.js` | 3MF och STL |
 | `src/viewer.js` | three.js-vy: utskrift, hänger och på glas |
+| `src/viewer2d.js` | 2D-vy som används när WebGL saknas |
 | `src/main.js` | Gränssnitt och tillstånd |
 | `src/fonts.js` | Fontlista och inladdning av de inbakade fonterna |
 | `src/assets/fonts/` | Fontfilerna och deras licenser |

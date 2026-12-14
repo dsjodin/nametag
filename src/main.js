@@ -3,6 +3,7 @@ import { tagMeshes } from './geom/mesh.js';
 import { build3MF, buildSTL, zipFiles, safeName } from './export/export.js';
 import { FONTS, loadFont, cssFamily, addUploadedFont } from './fonts.js';
 import { Viewer } from './viewer.js';
+import { FlatViewer } from './viewer2d.js';
 
 const STORE = 'namnbricka-v1';
 const PALETTE = ['#ffffff', '#1d1d1f', '#e53935', '#f06292', '#ff9800', '#fdd835', '#43a047', '#1f7a4d', '#26a69a', '#1e88e5', '#3949ab', '#8e6cd8', '#b0bec5'];
@@ -18,15 +19,15 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = (v, d = 1) => Number(v).toLocaleString('sv-SE', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
-// The 3D preview needs WebGL. Without it the rest of the app (fonts, settings,
-// export) still works and the preview area explains why it is empty.
+// The 3D preview needs WebGL. Without it a flat 2D preview is used, and the
+// rest of the app (fonts, settings, export) works the same.
 let viewer;
 try {
   viewer = new Viewer($('#viewer'));
 } catch (err) {
-  console.warn('3D-förhandsvisningen kunde inte starta', err);
-  $('#viewer').innerHTML = '<p class="no3d">3D-förhandsvisningen kräver WebGL, som inte är tillgängligt i den här webbläsaren. Du kan fortfarande ställa in och exportera taggen.</p>';
-  viewer = { mode: 'print', setMode(m) { this.mode = m; }, setTag() {}, fit() {} };
+  console.warn('3D-förhandsvisningen kunde inte starta, använder 2D', err);
+  $('#viewer').innerHTML = '';
+  viewer = new FlatViewer($('#viewer'));
 }
 let current = null;
 
@@ -285,7 +286,9 @@ function renderInfo(tag) {
 // the platform's downloads capability there. 3MF is not on its list of file
 // types, so it is wrapped in a zip.
 let platformDownloads = null;
-if (window.claude?.use) window.claude.use('downloads').then((d) => { platformDownloads = d; }).catch(() => {});
+try {
+  if (window.claude?.use) Promise.resolve(window.claude.use('downloads')).then((d) => { platformDownloads = d; }).catch(() => {});
+} catch { /* no platform downloads here */ }
 
 async function download(data, name, type) {
   if (platformDownloads) {
@@ -374,7 +377,8 @@ $('#dlBatch').addEventListener('click', async () => {
 });
 
 // Preload all bundled fonts so the font tiles render in their own typeface.
-for (const f of FONTS) loadFont(f.id).then(() => { gridKey = ''; renderFontGrid(); }).catch(() => {});
-
 syncUI();
+window.__ntStarted = true;
 schedule();
+// Load the rest of the bundled fonts so each tile shows its own typeface.
+for (const f of FONTS) loadFont(f.id).then(() => { gridKey = ''; renderFontGrid(); }).catch((err) => console.warn(err));
