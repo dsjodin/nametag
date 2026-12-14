@@ -1,0 +1,60 @@
+# Namnbricka
+
+Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webbläsaren, inget laddas upp någonstans.
+
+## Funktioner
+
+- **Text**: en eller flera rader, ♥ och ★ som symboler, å/ä/ö, justering, teckenavstånd och radavstånd.
+- **Fonter**: 15 inbyggda fonter (skrivstil, feta och lekfulla) och möjlighet att ladda upp en egen TTF/OTF/WOFF.
+- **Storlek**: anges som versalhöjd i mm eller som textens totala bredd.
+- **Lager**: bas med kant runt texten, valfritt mellanlager och text överst. Varje lager har egen färg och höjd, och texten kan få en färg per rad.
+- **Ögla i jämvikt**: appen räknar ut tyngdpunkten för hela 3D-volymen och lägger öglan på linjen genom den. Med öglan upptill hänger taggen vågrätt, med vänster eller höger hänger den lodrätt. Vyn *Hänger* visar hur den kommer att hänga.
+- **Dricksglas**:
+  - *Krok*: en separat J-krok hakas över glaskanten och taggen hänger på den, med öglan rakt ovanför tyngdpunkten. Kroken skrivs ut liggande så att lagren går längs böjen och den blir stark.
+  - *På kanten*: taggen får en slits under tyngdpunkten och står upprätt på glaskanten. Ett litet grepp vid öppningen gör att den klämmer.
+  - Glasets godstjocklek och spel går att ställa in.
+- **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer), STL per färg i en zip, och batch med många namn på en gång.
+
+## Köra lokalt
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Bygg en statisk version till `dist/` (fungerar från vilken webbserver som helst, även GitHub Pages):
+
+```bash
+npm run build
+```
+
+Tester för geometrin (tyngdpunkt, ögla, vattentäta meshar och export):
+
+```bash
+npm test
+```
+
+## Hur jämvikten räknas ut
+
+En tagg som hänger i en punkt vrider sig tills tyngdpunkten ligger lodrätt under upphängningen. Appen räknar tyngdpunkten som ett volymvägt medelvärde av varje lagers yta och höjd, och letar sedan längs en stråle från tyngdpunkten i vald riktning tills hålet får plats utanför basen med tillräckligt gods runt sig. Eftersom fliken och hålet är symmetriska kring strålen ligger den slutliga tyngdpunkten kvar på samma linje, så taggen hänger exakt i vald vinkel.
+
+En utskrift har inte helt jämn densitet (väggar och topplager är solida, insidan har infill). För tunna taggar är skillnaden liten, normalt under en grad.
+
+## Struktur
+
+| Fil | Innehåll |
+| --- | --- |
+| `src/geom/clip.js` | Polygonoperationer ovanpå Clipper (union, offset, tyngdpunkt, strålar) |
+| `src/geom/text.js` | Text till polygoner med opentype.js, symboler och radlayout |
+| `src/geom/tag.js` | Lager, öglans placering, glaskrok och slits |
+| `src/geom/mesh.js` | Extrudering till vattentäta trianglar |
+| `src/export/export.js` | 3MF och STL |
+| `src/viewer.js` | three.js-vy: utskrift, hänger och på glas |
+| `src/main.js` | Gränssnitt och tillstånd |
+
+## Licenser
+
+Fonterna kommer från [Google Fonts](https://github.com/google/fonts) och används under SIL Open Font License eller Apache 2.0. Licenstexterna finns i `public/fonts/licenses/`.

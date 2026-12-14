@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Namnbricka</title>
+  <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Export till 3MF och STL." />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <header class="brand">
+        <h1>Namnbricka</h1>
+        <p>3D-utskrivbara namnbrickor med ögla i jämvikt</p>
+      </header>
+
+      <section>
+        <h2>Text</h2>
+        <textarea data-key="text" rows="2" spellcheck="false" placeholder="Skriv ett namn"></textarea>
+        <div class="row hint">
+          <span>Enter ger ny rad.</span>
+          <button type="button" class="chip" data-insert="♥">♥ hjärta</button>
+          <button type="button" class="chip" data-insert="★">★ stjärna</button>
+        </div>
+        <label class="field">Justering
+          <select data-key="align">
+            <option value="center">Centrerad</option>
+            <option value="left">Vänster</option>
+            <option value="right">Höger</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Font</h2>
+        <div id="fontGrid" class="font-grid"></div>
+        <label class="upload">Ladda upp egen font (TTF, OTF, WOFF)
+          <input id="fontUpload" type="file" accept=".ttf,.otf,.woff" />
+        </label>
+      </section>
+
+      <section>
+        <h2>Storlek</h2>
+        <div class="seg" data-key="sizeMode">
+          <button type="button" value="cap">Versalhöjd</button>
+          <button type="button" value="width">Total bredd</button>
+        </div>
+        <label class="field" data-show="sizeMode=cap">Versalhöjd <output></output>
+          <input type="range" data-key="capHeight" min="5" max="60" step="0.5" data-unit="mm" />
+        </label>
+        <label class="field" data-show="sizeMode=width">Textens bredd <output></output>
+          <input type="range" data-key="width" min="20" max="240" step="1" data-unit="mm" />
+        </label>
+        <label class="field">Teckenavstånd <output></output>
+          <input type="range" data-key="letterSpacing" min="-3" max="6" step="0.1" data-unit="mm" />
+        </label>
+        <label class="field" data-show="multiline">Radavstånd <output></output>
+          <input type="range" data-key="lineSpacing" min="0.8" max="2.2" step="0.05" data-unit="×" />
+        </label>
+        <label class="field">Förtjocka text <output></output>
+          <input type="range" data-key="textThicken" min="0" max="1.5" step="0.05" data-unit="mm" />
+        </label>
+      </section>
+
+      <section>
+        <h2>Lager och färger</h2>
+        <div class="layer">
+          <div class="layer-head"><span>Text</span><span class="swatches" data-color="textColor"></span></div>
+          <label class="field">Höjd över lagret under <output></output>
+            <input type="range" data-key="textHeight" min="0.4" max="4" step="0.2" data-unit="mm" />
+          </label>
+          <label class="check" data-show="multiline"><input type="checkbox" data-key="perLineColor" /> Egen färg per rad</label>
+          <div id="lineColors" data-show="perLineColor"></div>
+        </div>
+        <div class="layer">
+          <div class="layer-head">
+            <label class="check"><input type="checkbox" data-key="midEnabled" /> Mellanlager</label>
+            <span class="swatches" data-color="midColor" data-show="midEnabled"></span>
+          </div>
+          <div data-show="midEnabled">
+            <label class="field">Kant runt texten <output></output>
+              <input type="range" data-key="midOffset" min="0.6" max="6" step="0.1" data-unit="mm" />
+            </label>
+            <label class="field">Höjd <output></output>
+              <input type="range" data-key="midHeight" min="0.4" max="3" step="0.2" data-unit="mm" />
+            </label>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="layer-head"><span>Bas</span><span class="swatches" data-color="baseColor"></span></div>
+          <label class="field">Kant runt texten <output></output>
+            <input type="range" data-key="baseOffset" min="1" max="10" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Tjocklek <output></output>
+            <input type="range" data-key="baseHeight" min="1" max="8" step="0.2" data-unit="mm" />
+          </label>
+          <label class="check"><input type="checkbox" data-key="fillHoles" /> Fyll hål i basen (t.ex. i o och a)</label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Användning</h2>
+        <div class="seg seg3" data-key="glassMode">
+          <button type="button" value="none">Nyckelring / hänge</button>
+          <button type="button" value="hook">Glas: krok</button>
+          <button type="button" value="stand">Glas: på kanten</button>
+        </div>
+
+        <div data-show="glassMode=none">
+          <label class="check"><input type="checkbox" data-key="loopEnabled" /> Ögla</label>
+          <div data-show="loopEnabled">
+            <div class="seg seg4" data-key="loopPlacement">
+              <button type="button" value="top">Upptill</button>
+              <button type="button" value="left">Vänster</button>
+              <button type="button" value="right">Höger</button>
+              <button type="button" value="angle">Vinkel</button>
+            </div>
+            <label class="field" data-show="loopPlacement=angle">Riktning från tyngdpunkten <output></output>
+              <input type="range" data-key="loopAngle" min="-180" max="180" step="1" data-unit="°" />
+            </label>
+            <p class="note">Öglan placeras på linjen genom tyngdpunkten. Upptill hänger texten vågrätt, vänster eller höger ger en lodrät tagg.</p>
+          </div>
+        </div>
+
+        <div data-show="glassMode=hook">
+          <p class="note">En separat J-krok hakas över glaskanten. Taggen hänger på kroken med öglan rakt ovanför tyngdpunkten, så den hänger rakt utanför glaset. Kroken skrivs ut liggande och blir stark.</p>
+        </div>
+        <div data-show="glassMode=stand">
+          <p class="note">Taggen får en slits under tyngdpunkten och träs på glaskanten, så den står upprätt som en skylt.</p>
+        </div>
+
+        <div data-show="loopVisible">
+          <label class="field">Håldiameter <output></output>
+            <input type="range" data-key="holeDiameter" min="2" max="10" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Godstjocklek runt hålet <output></output>
+            <input type="range" data-key="loopWall" min="1.2" max="6" step="0.1" data-unit="mm" />
+          </label>
+        </div>
+
+        <div data-show="glassMode=hook,stand">
+          <label class="field">Glasets godstjocklek <output></output>
+            <input type="range" data-key="glassThickness" min="1" max="7" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Spel <output></output>
+            <input type="range" data-key="glassClearance" min="0" max="1.2" step="0.05" data-unit="mm" />
+          </label>
+          <p class="note small">Vinglas har ofta 1–2 mm, vanliga dricksglas 2–4 mm. Mät med skjutmått i kanten.</p>
+        </div>
+        <div data-show="glassMode=hook">
+          <label class="field">Krokens längd på utsidan <output></output>
+            <input type="range" data-key="hookOuter" min="8" max="30" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Krokens längd på insidan <output></output>
+            <input type="range" data-key="hookInner" min="4" max="20" step="0.5" data-unit="mm" />
+          </label>
+        </div>
+        <div data-show="glassMode=stand">
+          <label class="field">Slitsens djup <output></output>
+            <input type="range" data-key="standDepth" min="5" max="20" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Grepp (klämmer mot glaset) <output></output>
+            <input type="range" data-key="standGrip" min="0" max="1" step="0.05" data-unit="mm" />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Exportera</h2>
+        <div class="buttons">
+          <button type="button" class="primary" id="dl3mf">Ladda ner 3MF (flerfärg)</button>
+          <button type="button" id="dlStl">STL per färg (zip)</button>
+        </div>
+        <details class="batch">
+          <summary>Många namn på en gång</summary>
+          <p class="note small">Ett namn per rad. Använd | för radbrytning inom ett namn, till exempel <code>Lisa|Postman</code>.</p>
+          <textarea id="batchNames" rows="5" placeholder="Ava&#10;Theo&#10;Nora"></textarea>
+          <button type="button" id="dlBatch">Skapa alla (zip med 3MF)</button>
+        </details>
+        <button type="button" class="link" id="reset">Återställ alla inställningar</button>
+      </section>
+
+      <footer class="credits">Fonter: Google Fonts (SIL OFL / Apache 2.0).</footer>
+    </aside>
+
+    <main class="stage">
+      <div id="viewer" class="viewer"></div>
+      <div class="toolbar">
+        <div class="seg" id="viewMode">
+          <button type="button" value="print">Utskrift</button>
+          <button type="button" value="hang">Hänger</button>
+          <button type="button" value="glass">På glas</button>
+        </div>
+        <button type="button" id="fit" class="ghost">Centrera vy</button>
+      </div>
+      <div class="info" id="info"></div>
+      <div class="busy" id="busy">Räknar…</div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
