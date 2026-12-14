@@ -121,6 +121,14 @@ export function clampProfile(g, grip, depth, t) {
   };
 }
 
+/** Radius of the J curve the tag hangs on: wide enough for the tag's thickness plus some play. */
+export function hookCurveRadius(S, tagThickness) {
+  return Math.max(5, (tagThickness + 4 + S.hookBar) / 2);
+}
+
+/** How far a curved wire of radius R bends away from straight over a hole of length L. */
+const sagitta = (R, L) => R - Math.sqrt(Math.max(0, R * R - (L / 2) ** 2));
+
 /** Glass hook: spring clamp over the rim, outer leg down to a bar the tag hangs on.
  * Coordinates: x radial (glass outer surface at x = 0), rim top at y = 0. */
 export function hookPaths(S, tagThickness) {
@@ -132,13 +140,21 @@ export function hookPaths(S, tagThickness) {
   const outerLead = [c.pin + t / 2 + 1.2, c.yp - 3];
   const clampPath = mv([...c.left, ...c.arch, c.right[0], outerLead]);
   const xo = outerLead[0] + sx;
-  const barY = Math.min(-S.hookOuter, c.yp - 7);
-  const barLen = tagThickness + 4;
-  const tipH = 4.5;
-  const hangPath = [[xo, outerLead[1]], [xo, barY], [xo + barLen, barY], [xo + barLen, barY + tipH]];
+  // Rounded J at the bottom: the tag slides down to the lowest point of the curve by itself.
+  const rj = hookCurveRadius(S, tagThickness);
+  const barY = Math.min(-S.hookOuter, c.yp - 7 - rj); // lowest point of the curve (centreline)
+  const y0 = barY + rj; // curve centre height
+  const tipH = 3;
+  const curve = [];
+  const n = 32;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI + (Math.PI * i) / n; // left side, through the bottom, to the right side
+    curve.push([xo + rj + rj * Math.cos(a), y0 + rj * Math.sin(a)]);
+  }
+  const hangPath = [[xo, outerLead[1]], ...curve, [xo + 2 * rj, y0 + tipH]];
   return {
     paths: union(stroke(clampPath, t, true), stroke(hangPath, tb, true)),
-    info: { xo, barY, barTop: barY + tb / 2, barLen, t: tb, pinchGap: 2 * c.pin },
+    info: { xo, barY, barTop: barY + tb / 2, hangX: xo + rj, radius: rj, t: tb, pinchGap: 2 * c.pin },
   };
 }
 
@@ -246,10 +262,11 @@ export function buildTag(font, input) {
     let r = S.holeDiameter / 2;
     const tagThickness = zt;
     if (S.glassMode === 'hook') {
-      const minD = Math.hypot(S.hookBar, S.hookWidth) + 0.6;
+      // The hole has to fit the wire's cross-section plus the bend of the curve through the tag.
+      const minD = Math.hypot(S.hookBar, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness), tagThickness);
       if (S.holeDiameter < minD) {
         r = minD / 2;
-        warnings.push(`Hålet är förstorat till ${minD.toFixed(1)} mm så att kroken går igenom.`);
+        warnings.push(`Hålet är förstorat till ${minD.toFixed(1).replace(".", ",")} mm så att kroken går igenom.`);
       }
       const hp = hookPaths(S, tagThickness);
       hook = { name: 'Glaskrok', role: 'hook', color: S.baseColor, paths: hp.paths, z0: 0, z1: S.hookWidth, info: hp.info };
