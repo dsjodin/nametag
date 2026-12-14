@@ -75,3 +75,20 @@ describe('glass clamp', () => {
     expect(hook.paths.length).toBeGreaterThan(0);
   });
 });
+
+describe('hook tip', () => {
+  it('a longer tip makes the hook taller', () => {
+    const h = (tip) => {
+      const r = buildTag(script, { text: 'Ava', glassMode: 'hook', hookTip: tip });
+      return r.parts.find((p) => p.role === 'hook');
+    };
+    const top = (part) => {
+      // highest point of the curve's tip: right-most part of the hook
+      let best = -Infinity, bx = -Infinity;
+      for (const path of part.paths) for (const q of path) if (q.X > bx + 1) { bx = q.X; }
+      for (const path of part.paths) for (const q of path) if (q.X > bx - 3000 && q.Y / 1000 > best) best = q.Y / 1000;
+      return best;
+    };
+    expect(top(h(12)) - top(h(4))).toBeCloseTo(8, 0);
+  });
+});

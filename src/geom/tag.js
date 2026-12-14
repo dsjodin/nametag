@@ -43,6 +43,7 @@ export const DEFAULTS = {
   hookWidth: 4,
   hookBar: 2.4,
   hookOuter: 18,
+  hookTip: 8, // how far the tip of the J rises, so the tag does not slip off
 };
 
 
@@ -144,7 +145,7 @@ export function hookPaths(S, tagThickness) {
   const rj = hookCurveRadius(S, tagThickness);
   const barY = Math.min(-S.hookOuter, c.yp - 7 - rj); // lowest point of the curve (centreline)
   const y0 = barY + rj; // curve centre height
-  const tipH = 3;
+  const tipH = Math.max(2, S.hookTip);
   const curve = [];
   const n = 32;
   for (let i = 0; i <= n; i++) {
