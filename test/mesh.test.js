@@ -49,6 +49,16 @@ describe('meshes', () => {
     const model = strFromU8(z['3D/3dmodel.model']);
     expect(model).toContain('<components>');
     expect((model.match(/<base /g) || []).length).toBe(3);
+    // Bambu Studio and Orca take part names and filaments from model_settings.config
+    const cfg = strFromU8(z['Metadata/model_settings.config']);
+    const objId = model.match(/<object id="(\d+)" name="Ava" type="model"><components>/)[1];
+    expect(cfg).toContain(`<object id="${objId}"><metadata key="name" value="Ava"/>`);
+    for (const m of ms) expect(cfg).toContain(`<metadata key="name" value="${m.name}"/>`);
+    const partIds = [...cfg.matchAll(/<part id="(\d+)"/g)].map((x) => x[1]);
+    const compIds = [...model.matchAll(/<component objectid="(\d+)"/g)].map((x) => x[1]);
+    expect(partIds).toEqual(compIds);
+    const extruders = [...cfg.matchAll(/<part [^>]*><metadata key="name" value="[^"]*"\/><metadata key="extruder" value="(\d)"/g)].map((x) => +x[1]);
+    expect(new Set(extruders)).toEqual(new Set([1, 2, 3]));
     const stl = buildSTL(ms.map((m) => m.mesh));
     const n = new DataView(stl.buffer).getUint32(80, true);
     expect(stl.length).toBe(84 + n * 50);

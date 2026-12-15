@@ -21,10 +21,13 @@ export function build3MF(items) {
   let id = 2; // 1 = basematerials
   const objects = [];
   const build = [];
+  const settings = []; // Metadata/model_settings.config: part names and filaments for Bambu Studio and Orca
   for (const item of items) {
     const compIds = [];
+    const parts = [];
     for (const m of item.meshes) {
       const oid = id++;
+      parts.push(`<part id="${oid}" subtype="normal_part"><metadata key="name" value="${esc(m.name)}"/><metadata key="extruder" value="${colorIndex(m.color) + 1}"/></part>`);
       const { positions: P, indices: I } = m.mesh;
       const v = [];
       for (let i = 0; i < P.length; i += 3) v.push(`<vertex x="${f(P[i])}" y="${f(P[i + 1])}" z="${f(P[i + 2])}"/>`);
@@ -41,6 +44,7 @@ export function build3MF(items) {
       `<object id="${pid}" name="${esc(item.name)}" type="model"><components>` +
       compIds.map((c) => `<component objectid="${c}"/>`).join('') + '</components></object>',
     );
+    settings.push(`<object id="${pid}"><metadata key="name" value="${esc(item.name)}"/><metadata key="extruder" value="1"/>${parts.join('')}</object>`);
     build.push(`<item objectid="${pid}" transform="1 0 0 0 1 0 0 0 1 ${f(item.x || 0)} ${f(item.y || 0)} 0"/>`);
   }
   const mats = colors.map((c, i) => `<base name="Färg ${i + 1}" displaycolor="#${c}"/>`).join('');
@@ -51,13 +55,16 @@ export function build3MF(items) {
     `<build>${build.join('')}</build></model>`;
   const contentTypes = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
+    '<Default Extension="config" ContentType="text/xml"/></Types>';
+  const config = '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + settings.join('') + '</config>';
   const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
   return zipSync({
     '[Content_Types].xml': strToU8(contentTypes),
     '_rels/.rels': strToU8(rels),
     '3D/3dmodel.model': strToU8(model),
+    'Metadata/model_settings.config': strToU8(config),
   }, { level: 6 });
 }
 
