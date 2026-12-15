@@ -35,14 +35,14 @@ export const DEFAULTS = {
   loopAngle: 90,
   holeDiameter: 4,
   loopWall: 2.5,
+  loopFillet: 3, // rounding where the loop's tab meets the tag
   glassMode: 'none', // 'none' | 'hook' | 'stand'
   glassThickness: 3,
   clampGrip: 0.6, // how much narrower than the glass wall the clamp pinches
   clampDepth: 9, // from the rim down to the pinch
   clampT: 2, // thickness of the springy clamp legs
   hookWidth: 4,
-  hookBar: 2.4,
-  hookOuter: 18,
+  hookLoopWidth: 9, // inner width of the J loop the tag hangs in
   hookTip: 5, // straight rise of the J before the tip curls inward
   hookGap: 4, // opening between the curled tip and the hook's leg, for threading the tag on
 };
@@ -74,14 +74,16 @@ export function loopDirectionDeg(S) {
  * Place a hole on the line through the centre of mass in direction dirDeg.
  * When the tag hangs from that hole, the centre of mass ends up straight below it.
  */
-export function placeLoop(B, com, dirDeg, r, wall) {
+export function placeLoop(B, U, com, dirDeg, r, wall, fillet = 0) {
   const a = (dirDeg * Math.PI) / 180;
   const u = { x: Math.cos(a), y: Math.sin(a) };
-  const tmax = rayFarthest(B, com, u);
+  // The hole only has to keep clear of the raised layers (text, mid layer), not of the base's
+  // outer edge, so it can sink into the border and the tab stays short.
+  const tmax = rayFarthest(U, com, u);
   const need = r + Math.max(1.2, wall * 0.6);
   let t = tmax;
   let p = { x: com.x + t * u.x, y: com.y + t * u.y };
-  for (let k = 0; k < 600 && distToPaths(B, p) < need; k++) {
+  for (let k = 0; k < 600 && distToPaths(U, p) < need; k++) {
     t += 0.1;
     p = { x: com.x + t * u.x, y: com.y + t * u.y };
   }
@@ -89,7 +91,14 @@ export function placeLoop(B, com, dirDeg, r, wall) {
   const t0 = Math.max(0, tmax - 2);
   const neck = bar(com.x + t0 * u.x, com.y + t0 * u.y, p.x, p.y, 2 * R);
   const tab = union(circle(p.x, p.y, R), neck);
-  return { p, r, R, tab, hole: circle(p.x, p.y, r), u };
+  let solid = union(B, tab);
+  if (fillet > 0) {
+    // Round the inside corners where the tab meets the outline, only around the tab.
+    const closed = offset(offset(solid, fillet), -fillet);
+    const added = intersect(diff(closed, solid), offset(tab, 2 * fillet + 1));
+    solid = union(solid, added);
+  }
+  return { p, r, R, tab, solid, hole: circle(p.x, p.y, r), u };
 }
 
 /**
@@ -123,9 +132,14 @@ export function clampProfile(g, grip, depth, t) {
   };
 }
 
-/** Radius of the J curve the tag hangs on: wide enough for the tag's thickness plus some play. */
+/** Inner width of the J loop: the setting, but always at least the tag's thickness plus 1 mm of play. */
+export function hookLoopWidth(S, tagThickness) {
+  return Math.max(S.hookLoopWidth, tagThickness + 1);
+}
+
+/** Radius (centreline) of the J curve the tag hangs on. */
 export function hookCurveRadius(S, tagThickness) {
-  return Math.max(6, (tagThickness + 4 + S.hookBar) / 2);
+  return (hookLoopWidth(S, tagThickness) + S.clampT) / 2;
 }
 
 /**
@@ -158,32 +172,38 @@ const sagitta = (R, L) => R - Math.sqrt(Math.max(0, R * R - (L / 2) ** 2));
 /** Glass hook: spring clamp over the rim, outer leg down to a bar the tag hangs on.
  * Coordinates: x radial (glass outer surface at x = 0), rim top at y = 0. */
 export function hookPaths(S, tagThickness) {
-  const g = S.glassThickness, t = S.clampT, tb = S.hookBar;
+  const g = S.glassThickness, t = S.clampT;
   const c = clampProfile(g, S.clampGrip, S.clampDepth, t);
   const sx = -g / 2; // shift from wall-centred to outer-surface coordinates
   const mv = (pts) => pts.map(([x, y]) => [x + sx, y]);
-  // Clamp: inner tip → inner pinch → arch → outer pinch → outward lead-in.
-  const outerLead = [c.pin + t / 2 + 1.2, c.yp - 3];
-  const clampPath = mv([...c.left, ...c.arch, c.right[0], outerLead]);
-  const xo = outerLead[0] + sx;
-  // Rounded J at the bottom: the tag slides down to the lowest point of the curve by itself.
+  // Clamp: inner tip → inner pinch → arch → outer pinch.
+  const clamp = mv([...c.left, ...c.arch, c.right[0]]);
+  // The J starts right at the outer pinch, following the leg's direction, so there is no kink:
+  // the leg simply bends outward and round into the loop the tag hangs in.
+  const P = clamp[clamp.length - 1];
+  const Q = mv([[c.R, c.yc]])[0]; // where the outer leg leaves the arch
+  const L = Math.hypot(P[0] - Q[0], P[1] - Q[1]);
+  const d = [(P[0] - Q[0]) / L, (P[1] - Q[1]) / L]; // leg direction, downward
+  const nrm = [-d[1], d[0]]; // points outward, away from the glass
   const rj = hookCurveRadius(S, tagThickness);
-  const barY = Math.min(-S.hookOuter, c.yp - 7 - rj); // lowest point of the curve (centreline)
-  const y0 = barY + rj; // curve centre height
-  const tipH = Math.max(2, S.hookTip);
+  const C = [P[0] + rj * nrm[0], P[1] + rj * nrm[1]];
+  const a0 = Math.atan2(P[1] - C[1], P[0] - C[0]); // about 180°: the left side of the loop
   const curve = [];
-  const n = 32;
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI + (Math.PI * i) / n; // left side, through the bottom, to the right side
-    curve.push([xo + rj + rj * Math.cos(a), y0 + rj * Math.sin(a)]);
+  const n = 40;
+  for (let i = 1; i <= n; i++) {
+    const a = a0 + ((2 * Math.PI - a0) * i) / n; // down through the bottom to the right side
+    curve.push([C[0] + rj * Math.cos(a), C[1] + rj * Math.sin(a)]);
   }
-  // The tip rises, then curls inward over the curve like a fish hook. The curl is sized so that
+  // The tip rises, then curls inward over the loop like a fish hook. The curl is sized so that
   // the opening between its end and the leg stays hookGap wide, enough to thread the tag on.
-  const tip = curlTip(xo + 2 * rj, y0 + tipH, xo, tb, S.hookGap);
-  const hangPath = [[xo, outerLead[1]], ...curve, [xo + 2 * rj, y0 + tipH], ...tip.points];
+  const tipH = Math.max(1, S.hookTip);
+  const right = [C[0] + rj, C[1] + tipH];
+  const tip = curlTip(right[0], right[1], Q[0], t, S.hookGap);
+  const path = [...clamp, ...curve, right, ...tip.points];
+  const barY = C[1] - rj; // lowest point of the loop (centreline)
   return {
-    paths: union(stroke(clampPath, t, true), stroke(hangPath, tb, true)),
-    info: { xo, barY, barTop: barY + tb / 2, hangX: xo + rj, radius: rj, t: tb, pinchGap: 2 * c.pin, tipGap: tip.gap, tipTop: tip.top },
+    paths: stroke(path, t, true),
+    info: { xo: P[0], barY, barTop: barY + t / 2, hangX: C[0], radius: rj, loopWidth: 2 * rj - t, t, pinchGap: 2 * c.pin, tipGap: tip.gap, tipTop: tip.top },
   };
 }
 
@@ -292,7 +312,10 @@ export function buildTag(font, input) {
     const tagThickness = zt;
     if (S.glassMode === 'hook') {
       // The hole has to fit the wire's cross-section plus the bend of the curve through the tag.
-      const minD = Math.hypot(S.hookBar, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness), tagThickness);
+      const minD = Math.hypot(S.clampT, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness), tagThickness);
+      if (S.hookLoopWidth < tagThickness + 1) {
+        warnings.push(`Krokens ögla är breddad till ${(tagThickness + 1).toFixed(1).replace('.', ',')} mm så att taggen får plats.`);
+      }
       if (S.holeDiameter < minD) {
         r = minD / 2;
         warnings.push(`Hålet är förstorat till ${minD.toFixed(1).replace(".", ",")} mm så att kroken går igenom.`);
@@ -301,8 +324,21 @@ export function buildTag(font, input) {
       hook = { name: 'Glaskrok', role: 'hook', color: S.baseColor, paths: hp.paths, z0: 0, z1: S.hookWidth, info: hp.info };
     }
     const dir = loopDirectionDeg(S);
-    loop = placeLoop(B, com0, dir, r, S.loopWall);
-    base = diff(union(B, loop.tab), loop.hole);
+    const U = M ? union(T, M) : T;
+    // The rounding is not symmetric around the loop, so it moves the centre of mass a little.
+    // Place the loop again from the new centre of mass until it sits exactly on the line.
+    let c = com0;
+    for (let i = 0; i < 5; i++) {
+      loop = placeLoop(B, U, c, dir, r, S.loopWall, S.loopFillet);
+      base = diff(loop.solid, loop.hole);
+      const parts = assemble(base);
+      for (const p of parts) if (p.role !== 'base') p.paths = diff(p.paths, loop.hole);
+      const cm = centreOfMass(parts);
+      const a = (dir * Math.PI) / 180;
+      const off = (cm.x - loop.p.x) * Math.sin(a) - (cm.y - loop.p.y) * Math.cos(a); // distance from the line
+      if (Math.abs(off) < 0.005) break;
+      c = cm;
+    }
     loop.dirDeg = dir;
   }
 

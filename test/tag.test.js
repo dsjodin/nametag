@@ -97,3 +97,16 @@ describe('hook tip', () => {
     expect(Math.min(...xs)).toBeLessThan(r.hook.hangX + r.hook.radius - 2);
   });
 });
+
+import { distToPaths } from '../src/geom/clip.js';
+
+describe('loop blends into the tag', () => {
+  it('the hole keeps clear of the text but sits close to it', () => {
+    const r = buildTag(bold, { text: 'Torbjörn', font: 'LuckiestGuy-Regular' });
+    const text = r.parts.find((p) => p.role === 'text').paths;
+    const d = distToPaths(text, r.loop);
+    expect(d).toBeGreaterThanOrEqual(r.loop.r + 1.5 - 0.05);
+    expect(d).toBeLessThan(r.loop.r + 1.5 + 0.2);
+    expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
+  });
+});
