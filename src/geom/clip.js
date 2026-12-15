@@ -210,3 +210,41 @@ export function ringArea(r) {
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return a / 2;
 }
+
+/**
+ * Thicken an open polyline whose width changes from point to point (widths in mm, one per point).
+ * Each segment becomes the convex hull of the circles at its two ends, so joints and ends are round
+ * and a change of width is a smooth taper.
+ */
+export function strokeVar(ptsMm, widths) {
+  const pieces = [];
+  const circlePts = ([x, y], r, n = 20) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      out.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
+    }
+    return out;
+  };
+  for (let i = 0; i < ptsMm.length - 1; i++) {
+    const hull = convexHull([...circlePts(ptsMm[i], widths[i] / 2), ...circlePts(ptsMm[i + 1], widths[i + 1] / 2)]);
+    pieces.push(pathFromMm(hull));
+  }
+  return union(pieces);
+}
+
+function convexHull(pts) {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}

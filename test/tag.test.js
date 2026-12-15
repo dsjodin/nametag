@@ -110,3 +110,26 @@ describe('loop blends into the tag', () => {
     expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
   });
 });
+
+describe('hook loop width and thickness', () => {
+  it('widens sideways without growing into a big ring', async () => {
+    const { hookPaths, DEFAULTS } = await import('../src/geom/tag.js');
+    const narrow = hookPaths({ ...DEFAULTS, hookLoopWidth: 8 }, 4.2).info;
+    const wide = hookPaths({ ...DEFAULTS, hookLoopWidth: 18 }, 4.2).info;
+    expect(wide.loopWidth).toBeCloseTo(18, 1);
+    expect(narrow.loopWidth).toBeCloseTo(8, 1);
+    // ten mm wider, but only a little deeper, and the tip no higher
+    expect(narrow.barY - wide.barY).toBeLessThan(2.5);
+    expect(wide.tipTop - narrow.tipTop).toBeLessThan(0.5);
+    expect(wide.tipGap).toBeCloseTo(DEFAULTS.hookGap, 1);
+  });
+  it('lets the hook be thicker than the clamp', async () => {
+    const { hookPaths, DEFAULTS } = await import('../src/geom/tag.js');
+    const { pathArea } = await import('../src/geom/clip.js');
+    const area = (S) => hookPaths(S, 4.2).paths.reduce((s, p) => s + pathArea(p), 0);
+    const thin = area({ ...DEFAULTS, hookT: 2 });
+    const thick = area({ ...DEFAULTS, hookT: 3.4 });
+    expect(thick).toBeGreaterThan(thin * 1.25);
+    expect(hookPaths({ ...DEFAULTS, hookT: 3.4 }, 4.2).info.pinchGap).toBeCloseTo(hookPaths({ ...DEFAULTS, hookT: 2 }, 4.2).info.pinchGap, 3);
+  });
+});

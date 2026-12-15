@@ -2,7 +2,7 @@
 // and the optional drinking-glass attachments.
 import {
   pathFromMm, union, diff, intersect, offset, fillHoles, dropSmall, areaCentroid, bounds, translate,
-  circle, rect, bar, stroke, rayFarthest, distToPaths,
+  circle, rect, bar, stroke, strokeVar, rayFarthest, distToPaths,
 } from './clip.js';
 import { layoutText } from './text.js';
 
@@ -41,7 +41,8 @@ export const DEFAULTS = {
   clampGrip: 0.6, // how much narrower than the glass wall the clamp pinches
   clampDepth: 9, // from the rim down to the pinch
   clampT: 2, // thickness of the springy clamp legs
-  hookWidth: 4,
+  hookT: 2.4, // thickness of the hook the tag hangs in
+  hookWidth: 4, // width of the hook as printed (its height on the plate)
   hookLoopWidth: 9, // inner width of the J loop the tag hangs in
   hookTip: 5, // straight rise of the J before the tip curls inward
   hookGap: 4, // opening between the curled tip and the hook's leg, for threading the tag on
@@ -139,7 +140,12 @@ export function hookLoopWidth(S, tagThickness) {
 
 /** Radius (centreline) of the J curve the tag hangs on. */
 export function hookCurveRadius(S, tagThickness) {
-  return (hookLoopWidth(S, tagThickness) + S.clampT) / 2;
+  // Half-axes of the loop's centreline: a follows the width setting, b (the depth) starts at that of
+  // the narrowest loop the tag fits in, so widening the hook makes it wider, not a bigger circle.
+  const a = (hookLoopWidth(S, tagThickness) + S.hookT) / 2;
+  // A wide loop gets a little deeper, so its bottom stays rounded and the tag still centres itself.
+  const b = Math.min(a, Math.max((tagThickness + 1 + S.hookT) / 2, 0.5 * a));
+  return { a, b };
 }
 
 /**
@@ -148,19 +154,26 @@ export function hookCurveRadius(S, tagThickness) {
  */
 export function curlTip(x, y, legX, tb, gap) {
   const room = x - legX - tb - gap; // how far the tip may move inward
+  // Up, over by 90°, straight inward while there is room, then 45° further down toward the loop.
+  // The curl keeps a small radius, so a wide hook gets a longer straight top, not a taller tip.
+  const k = 1 + Math.SQRT1_2;
+  let rc = Math.min(Math.max(1.6, tb), room / k);
   let sweep = (135 * Math.PI) / 180;
-  let rc = room / (1 - Math.cos(sweep));
+  let run = 0;
   if (rc < 1.6) {
     // Not much room: a smaller, gentler curl.
     rc = 1.6;
     sweep = Math.acos(Math.max(-1, Math.min(1, 1 - Math.max(0, room) / rc)));
+  } else {
+    run = room - k * rc;
   }
-  const cx = x - rc;
   const points = [];
   const n = 24;
   for (let i = 1; i <= n; i++) {
     const a = (sweep * i) / n;
-    points.push([cx + rc * Math.cos(a), y + rc * Math.sin(a)]);
+    const shift = a > Math.PI / 2 ? run : 0;
+    if (shift && points.length && (sweep * (i - 1)) / n <= Math.PI / 2) points.push([x - rc - run, y + rc]);
+    points.push([x - rc - shift + rc * Math.cos(a), y + rc * Math.sin(a)]);
   }
   const end = points[points.length - 1];
   return { points, gap: end[0] - legX - tb, top: y + (sweep >= Math.PI / 2 ? rc : rc * Math.sin(sweep)) };
@@ -185,25 +198,36 @@ export function hookPaths(S, tagThickness) {
   const L = Math.hypot(P[0] - Q[0], P[1] - Q[1]);
   const d = [(P[0] - Q[0]) / L, (P[1] - Q[1]) / L]; // leg direction, downward
   const nrm = [-d[1], d[0]]; // points outward, away from the glass
-  const rj = hookCurveRadius(S, tagThickness);
-  const C = [P[0] + rj * nrm[0], P[1] + rj * nrm[1]];
-  const a0 = Math.atan2(P[1] - C[1], P[0] - C[0]); // about 180°: the left side of the loop
+  const { a: ea, b: eb } = hookCurveRadius(S, tagThickness);
+  // Half an ellipse, x = cx - a·cos θ, y = cy - b·sin θ. It starts at the θ where its tangent runs
+  // along the leg, so the leg flows into it without a kink, and ends on the right, pointing up.
+  const th0 = Math.atan2(d[0] * eb, -d[1] * ea) ; // slightly negative: the leg leans inward
+  const C = [P[0] + ea * Math.cos(th0), P[1] + eb * Math.sin(th0)];
   const curve = [];
   const n = 40;
   for (let i = 1; i <= n; i++) {
-    const a = a0 + ((2 * Math.PI - a0) * i) / n; // down through the bottom to the right side
-    curve.push([C[0] + rj * Math.cos(a), C[1] + rj * Math.sin(a)]);
+    const th = th0 + ((Math.PI - th0) * i) / n;
+    curve.push([C[0] - ea * Math.cos(th), C[1] - eb * Math.sin(th)]);
   }
-  // The tip rises, then curls inward over the loop like a fish hook. The curl is sized so that
-  // the opening between its end and the leg stays hookGap wide, enough to thread the tag on.
   const tipH = Math.max(1, S.hookTip);
-  const right = [C[0] + rj, C[1] + tipH];
-  const tip = curlTip(right[0], right[1], Q[0], t, S.hookGap);
+  const right = [C[0] + ea, C[1] + tipH];
+  const tb = S.hookT;
+  const tip = curlTip(right[0], right[1], Q[0], tb, S.hookGap);
   const path = [...clamp, ...curve, right, ...tip.points];
-  const barY = C[1] - rj; // lowest point of the loop (centreline)
+  // The clamp keeps its own thickness (it decides the grip); the hook gets its own (it carries the
+  // tag). The change happens gradually over the first quarter of the loop, so there is no step.
+  const taper = Math.round(n / 4);
+  const widths = path.map((_, i) => {
+    const k = i - (clamp.length - 1); // 0 at the pinch, counting into the loop
+    if (k <= 0) return t;
+    if (k >= taper) return tb;
+    const f = k / taper;
+    return t + (tb - t) * f * f * (3 - 2 * f); // smooth start and end
+  });
+  const barY = C[1] - eb; // lowest point of the loop (centreline)
   return {
-    paths: stroke(path, t, true),
-    info: { xo: P[0], barY, barTop: barY + t / 2, hangX: C[0], radius: rj, loopWidth: 2 * rj - t, t, pinchGap: 2 * c.pin, tipGap: tip.gap, tipTop: tip.top },
+    paths: strokeVar(path, widths),
+    info: { xo: P[0], barY, barTop: barY + tb / 2, hangX: C[0], radius: (ea * ea) / eb, depth: eb, loopWidth: 2 * ea - tb, t: tb, pinchGap: 2 * c.pin, tipGap: tip.gap, tipTop: tip.top },
   };
 }
 
@@ -312,7 +336,7 @@ export function buildTag(font, input) {
     const tagThickness = zt;
     if (S.glassMode === 'hook') {
       // The hole has to fit the wire's cross-section plus the bend of the curve through the tag.
-      const minD = Math.hypot(S.clampT, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness), tagThickness);
+      const minD = Math.hypot(S.hookT, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness).b, tagThickness);
       if (S.hookLoopWidth < tagThickness + 1) {
         warnings.push(`Krokens ögla är breddad till ${(tagThickness + 1).toFixed(1).replace('.', ',')} mm så att taggen får plats.`);
       }
