@@ -70,7 +70,7 @@ function syncUI() {
   renderFontGrid();
   const vm = $('#viewMode');
   const hasLoop = state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled);
-  $('button[value=hang]', vm).disabled = !hasLoop || state.glassMode === 'stand';
+  $('button[value=hang]', vm).disabled = !hasLoop || state.glassMode === 'stand' || state.glassMode === 'clip';
   $('button[value=glass]', vm).disabled = state.glassMode === 'none';
   let mode = viewer.mode;
   if ((mode === 'hang' && $('button[value=hang]', vm).disabled) || (mode === 'glass' && $('button[value=glass]', vm).disabled)) mode = 'print';
@@ -276,7 +276,8 @@ function renderInfo(tag) {
     rows.push(`Hål <b>Ø ${fmt(tag.loop.r * 2)} mm</b>`);
   }
   if (tag.stand) rows.push(`Klämman nyper på <b>${fmt(tag.stand.gap, 2)} mm</b> och sitter under tyngdpunkten, så taggen står upprätt på kanten`);
-  if (tag.hook) rows.push(`Klämkroken nyper på <b>${fmt(tag.hook.pinchGap, 2)} mm</b> och ligger bredvid taggen på plattan. Skriv ut båda och träd taggen på krokens nedre del.`);
+  if (tag.hook?.kind === 'clip') rows.push(`Klipset nyper på <b>${fmt(tag.hook.pinchGap, 2)} mm</b> och ligger bredvid taggen på plattan. Skjut in klipsets raka ben i fickan i taggens överkant och tryck ner klipset på glaskanten.`);
+  else if (tag.hook) rows.push(`Klämkroken nyper på <b>${fmt(tag.hook.pinchGap, 2)} mm</b> och ligger bredvid taggen på plattan. Skriv ut båda och träd taggen på krokens nedre del.`);
   for (const w of tag.warnings) rows.push(`<span class="warn">${escapeHtml(w)}</span>`);
   el.innerHTML = rows.join('<br>');
 }

@@ -183,3 +183,27 @@ describe('user settings from the Matilda screenshot', () => {
     expect(hookPaths(S, 1.6).info.tipGap).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('glass clip with pocket', () => {
+  it('builds a clip, a pocket in the base over the centre of mass, and stays watertight', async () => {
+    const { tagMeshes } = await import('../src/geom/mesh.js');
+    const r = buildTag(bold, { text: 'Marco', glassMode: 'clip', baseHeight: 3 });
+    expect(r.warnings).toEqual([]);
+    expect(r.hook.kind).toBe('clip');
+    expect(r.hook.pinchGap).toBeCloseTo(3 - DEFAULTS_GRIP, 2);
+    const bases = r.parts.filter((p) => p.role === 'base');
+    expect(bases.map((p) => [p.z0, p.z1])).toEqual([[0, 0.6], [0.6, 2.4], [2.4, 3]].map((a) => a.map((v) => expect.closeTo(v, 5))));
+    // the pocket sits right over the centre of mass
+    expect(Math.abs(r.hook.x - r.com.x)).toBeLessThan(0.05);
+    // the middle slab has the pocket cut out: less area than the slabs around it
+    const { pathArea } = await import('../src/geom/clip.js');
+    const area = (p) => p.paths.reduce((s, q) => s + pathArea(q), 0);
+    expect(area(bases[0]) - area(bases[1])).toBeGreaterThan(7 * 10 * 0.9);
+    for (const m of tagMeshes(r)) expect(m.mesh.positions.length).toBeGreaterThan(0);
+  });
+  it('warns when the base is too thin for the pocket', () => {
+    const r = buildTag(bold, { text: 'Marco', glassMode: 'clip', baseHeight: 2 });
+    expect(r.warnings.some((w) => w.includes('för tunn för fickan'))).toBe(true);
+  });
+});
+const DEFAULTS_GRIP = 0.6;

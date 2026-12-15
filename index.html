@@ -118,10 +118,11 @@
 
       <section>
         <h2>Användning</h2>
-        <div class="seg seg3" data-key="glassMode">
+        <div class="seg grid2" data-key="glassMode">
           <button type="button" value="none">Nyckelring / hänge</button>
           <button type="button" value="hook">Glas: krok</button>
           <button type="button" value="stand">Glas: på kanten</button>
+          <button type="button" value="clip">Glas: klips</button>
         </div>
 
         <div data-show="glassMode=none">
@@ -143,6 +144,31 @@
         <div data-show="glassMode=hook">
           <p class="note">En separat klämkrok trycks ner över glaskanten. Benen smalnar av och nyper tag om glaset, och taggen hänger på krokens nedre del med öglan rakt ovanför tyngdpunkten. Kroken skrivs ut liggande så att lagren följer böjen.</p>
         </div>
+        <div data-show="glassMode=clip">
+          <p class="note">Ett separat klips trycks ner på glaskanten. Det raka benet skjuts in i en ficka i taggens överkant, och taggen ligger platt mot glasets utsida. Fickan sitter rakt ovanför tyngdpunkten. Båda delarna skrivs ut liggande.</p>
+          <label class="field">Klipsets tjocklek <output></output>
+            <input type="range" data-key="clipT" min="1" max="2.5" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Klipsets bredd (höjd på utskriften) <output></output>
+            <input type="range" data-key="clipWidth" min="3" max="14" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Från glaskanten till taggens överkant <output></output>
+            <input type="range" data-key="clipDrop" min="0" max="10" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Hur långt klipset går in i taggen <output></output>
+            <input type="range" data-key="clipInsert" min="4" max="16" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Utvikning på spetsen (gör det lättare att trä på) <output></output>
+            <input type="range" data-key="clipFlare" min="0" max="6" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Utvikningens vinkel från lodrätt <output></output>
+            <input type="range" data-key="clipFlareAngle" min="0" max="45" step="1" data-unit="°" />
+          </label>
+          <label class="field">Spel i fickan <output></output>
+            <input type="range" data-key="clipPlay" min="0.1" max="0.6" step="0.05" data-unit="mm" />
+          </label>
+          <p class="note small">Sitter klipset löst i fickan minskar du spelet, går det inte in ökar du det. Basen behöver vara minst klipsets tjocklek + spelet + 1,2 mm.</p>
+        </div>
         <div data-show="glassMode=stand">
           <p class="note">Klämman byggs in i taggen rakt under tyngdpunkten. Den trycks ner på glaskanten, nyper tag och taggen står upprätt som en skylt.</p>
         </div>
@@ -159,7 +185,7 @@
           </label>
         </div>
 
-        <div data-show="glassMode=hook,stand">
+        <div data-show="glassMode=hook,stand,clip">
           <label class="field">Glasets godstjocklek <output></output>
             <input type="range" data-key="glassThickness" min="1" max="7" step="0.1" data-unit="mm" />
           </label>

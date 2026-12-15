@@ -43,6 +43,13 @@ export const DEFAULTS = {
   clampT: 2, // thickness of the springy clamp legs
   hookT: 2.4, // thickness of the hook the tag hangs in
   hookWidth: 4, // width of the hook as printed (its height on the plate)
+  clipT: 1.5, // thickness of the clip (glassMode 'clip')
+  clipWidth: 7, // width of the clip as printed, also the width of the pocket in the tag
+  clipDrop: 2, // from the glass rim down to the tag's top edge
+  clipInsert: 10, // how far the clip goes into the tag
+  clipPlay: 0.3, // play in the pocket around the clip
+  clipFlare: 3, // length of the lead-in at the end of the inner leg
+  clipFlareAngle: 20, // its angle from vertical, away from the outer leg
   hookLoopWidth: 9, // inner width of the J loop the tag hangs in
   hookTip: 5, // straight rise of the J before the tip curls inward
   hookGap: 4, // opening between the curled tip and the hook's leg, for threading the tag on
@@ -259,6 +266,72 @@ export function hookPaths(S, tagThickness) {
  * Returns { parts, com, loop, hangDeg, bounds, stand, hook, stats, warnings }.
  * Each part: { name, role, color, paths (local, mm), z0, z1, dx, dy } where dx/dy is plate placement.
  */
+/**
+ * Clip for glassMode 'clip': a straight outer leg that slides into a pocket in the tag, a bar over
+ * the rim and a slanted inner leg that pinches the glass against the tag's back. Coordinates: the
+ * glass's outer surface at x = 0 (glass at x < 0), the rim at y = 0. The tag's back lies against
+ * the glass, so the outer leg sits in the middle of the base, not against the glass.
+ */
+/** Replace each inner corner of an open polyline by an arc of the given radius (0 keeps the corner). */
+export function filletPath(pts, radii) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [A, B, C] = [pts[i - 1], pts[i], pts[i + 1]];
+    let r = radii[i] || 0;
+    const la = Math.hypot(A[0] - B[0], A[1] - B[1]), lc = Math.hypot(C[0] - B[0], C[1] - B[1]);
+    const u1 = [(A[0] - B[0]) / la, (A[1] - B[1]) / la], u2 = [(C[0] - B[0]) / lc, (C[1] - B[1]) / lc];
+    const th = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
+    if (r <= 0 || th < 1e-3 || th > Math.PI - 1e-3) { out.push(B); continue; }
+    let d = r / Math.tan(th / 2);
+    const dMax = Math.min(la, lc) / 2;
+    if (d > dMax) { d = dMax; r = d * Math.tan(th / 2); }
+    const bl = Math.hypot(u1[0] + u2[0], u1[1] + u2[1]);
+    const bis = [(u1[0] + u2[0]) / bl, (u1[1] + u2[1]) / bl];
+    const h = r / Math.sin(th / 2);
+    const O = [B[0] + bis[0] * h, B[1] + bis[1] * h];
+    const T1 = [B[0] + u1[0] * d, B[1] + u1[1] * d], T2 = [B[0] + u2[0] * d, B[1] + u2[1] * d];
+    let a1 = Math.atan2(T1[1] - O[1], T1[0] - O[0]), a2 = Math.atan2(T2[1] - O[1], T2[0] - O[0]);
+    let da = a2 - a1;
+    while (da > Math.PI) da -= 2 * Math.PI;
+    while (da < -Math.PI) da += 2 * Math.PI;
+    const n = 14;
+    for (let k = 0; k <= n; k++) out.push([O[0] + r * Math.cos(a1 + (da * k) / n), O[1] + r * Math.sin(a1 + (da * k) / n)]);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+export function clipPaths(S, baseHeight) {
+  const g = S.glassThickness, t = S.clipT;
+  const slotT = t + S.clipPlay;
+  const floor = (baseHeight - slotT) / 2; // material under and over the pocket
+  // Keep the pocket inside the base even when the base is too thin (a warning says so).
+  const z0 = Math.max(0.2, floor), z1 = Math.max(z0 + 0.2, Math.min(baseHeight - 0.2, z0 + slotT));
+  const xL = (z0 + z1) / 2; // centre of the outer leg = centre of the pocket
+  const yb = 0.4 + t / 2; // bar centreline, just above the rim
+  const xIn = -(g + 2) - t / 2; // the inner leg starts 2 mm inside the glass: easy to push on
+  const depth = Math.max(S.clampDepth, S.clipDrop + 3);
+  const xp = -(g - S.clampGrip) - t / 2; // pinch: a little closer than the glass is thick
+  const yp = -depth;
+  // The tip bends a little away from the outer leg (clipFlareAngle from vertical), so the rim
+  // slides in instead of catching on the tip, without reaching far into the glass.
+  const fa = (S.clipFlareAngle * Math.PI) / 180;
+  const flare = [xp - S.clipFlare * Math.sin(fa), yp - S.clipFlare * Math.cos(fa)];
+  const legBottom = -(S.clipDrop + S.clipInsert) + t / 2 + 0.3; // stops just short of the pocket's end
+  // Round every bend: the corners over the rim a little, the pinch generously, so the glass meets
+  // a smooth curve and slides in. The rounding cuts the pinch corner short, so the inner leg is
+  // moved toward the glass until the curve's closest point is where the sharp corner was.
+  const radii = [0, Math.max(1, t / 2 + 0.4), Math.max(1, t / 2 + 0.4), S.clipFlare > 0 ? 2.5 : 0, 0];
+  const build = (dx) => filletPath([[xL, legBottom], [xL, yb], [xIn + dx, yb], [xp + dx, yp], [flare[0] + dx, flare[1]]], radii);
+  let path = build(0);
+  const reach = (pts) => Math.max(...pts.filter(([, y]) => y < yb - 3).map(([x]) => (x < xL - t ? x : -Infinity)));
+  path = build(xp - reach(path));
+  return {
+    paths: stroke(path, t, true),
+    info: { kind: 'clip', pinchGap: -(xp + t / 2), floor, slotT, z0, z1, legX: xL, depth },
+  };
+}
+
 export function buildTag(font, input) {
   const S = { ...DEFAULTS, ...input };
   const warnings = [];
@@ -326,8 +399,15 @@ export function buildTag(font, input) {
     return [{ name: 'Text', role: 'text', color: S.textColor, paths: T, z0: zm, z1: zt }];
   };
 
+  let pocket = null; // { paths, z0, z1 } for glassMode 'clip'
   const assemble = (base) => {
-    const parts = [{ name: 'Bas', role: 'base', color: S.baseColor, paths: base, z0: 0, z1: zb }];
+    const parts = pocket
+      ? [
+          { name: 'Bas', role: 'base', color: S.baseColor, paths: base, z0: 0, z1: pocket.z0 },
+          { name: 'Bas (ficka)', role: 'base', color: S.baseColor, paths: diff(base, pocket.paths), z0: pocket.z0, z1: pocket.z1 },
+          { name: 'Bas (över fickan)', role: 'base', color: S.baseColor, paths: base, z0: pocket.z1, z1: zb },
+        ]
+      : [{ name: 'Bas', role: 'base', color: S.baseColor, paths: base, z0: 0, z1: zb }];
     if (M) parts.push({ name: 'Mellanlager', role: 'mid', color: S.midColor, paths: M, z0: zb, z1: zm });
     parts.push(...textParts());
     return parts;
@@ -338,6 +418,7 @@ export function buildTag(font, input) {
   let loop = null;
   let stand = null;
   let hook = null;
+  let clip = null;
 
   if (S.glassMode === 'stand') {
     // The same spring clamp, built into the tag right under the centre of mass so it stands upright.
@@ -354,6 +435,33 @@ export function buildTag(font, input) {
     const slot = translate(c.slot, cx, oy);
     base = diff(union(union(B, connector), legs), slot);
     stand = { x: cx, rimY: oy, gap: 2 * c.pin };
+  } else if (S.glassMode === 'clip') {
+    const cp = clipPaths(S, zb);
+    const mm = (v) => v.toFixed(1).replace('.', ',');
+    if (cp.info.floor < 0.5) {
+      warnings.push(`Basen är för tunn för fickan: det blir bara ${mm(Math.max(0, cp.info.floor))} mm material under och över klipset. Gör basen minst ${mm(cp.info.slotT + 1.2)} mm tjock, eller klipset tunnare.`);
+    }
+    const W = S.clipWidth + 2 * S.clipPlay; // pocket width along the tag
+    const wall = 2;
+    // A block around the pocket, rounded into the tag like the loop's tab. Centred on the centre of
+    // mass so the tag hangs level; placed again once the block itself has moved the centre of mass.
+    let cx = com0.x;
+    for (let i = 0; i < 4; i++) {
+      const band = intersect(B, rect(cx - W / 2 - wall, -1e4, cx + W / 2 + wall, 1e4));
+      const yTop = (band.length ? bounds(band) : bounds(B)).maxY;
+      const block = rect(cx - W / 2 - wall, yTop - S.clipInsert - wall, cx + W / 2 + wall, yTop);
+      let solid = union(B, block);
+      const f = Math.max(0.5, S.loopFillet);
+      const closed = offset(offset(solid, f), -f);
+      solid = union(solid, intersect(diff(closed, solid), offset(block, 2 * f + 1)));
+      base = solid;
+      pocket = { paths: rect(cx - W / 2, yTop - S.clipInsert, cx + W / 2, yTop + 1), z0: cp.info.z0, z1: cp.info.z1 };
+      clip = { x: cx, top: yTop };
+      const cm = centreOfMass(assemble(base));
+      if (Math.abs(cm.x - cx) < 0.01) break;
+      cx = cm.x;
+    }
+    hook = { name: 'Klips', role: 'hook', color: S.baseColor, paths: cp.paths, z0: 0, z1: S.clipWidth, info: { ...cp.info, ...clip, drop: S.clipDrop, width: S.clipWidth } };
   } else if (S.glassMode === 'hook' || S.loopEnabled) {
     let r = S.holeDiameter / 2;
     const tagThickness = zb; // the tab with the hole is base only

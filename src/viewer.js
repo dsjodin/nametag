@@ -172,6 +172,13 @@ export class Viewer {
         const g = tag.settings.glassThickness;
         const m = new THREE.Matrix4().makeTranslation(GLASS_R - g / 2 - tag.stand.x, GLASS_H - tag.stand.rimY, -tag.height / 2);
         M(this.tagGroup, m);
+      } else if (tag.hook.kind === 'clip') {
+        const h = tag.hook;
+        M(this.hookGroup, new THREE.Matrix4().makeTranslation(GLASS_R, GLASS_H, -h.width / 2));
+        // The tag's back lies against the glass, its top edge just under the rim, the pocket on the clip.
+        const basis = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+        this.anim = null;
+        M(this.tagGroup, new THREE.Matrix4().makeTranslation(GLASS_R, GLASS_H - h.drop - h.top, h.x).multiply(basis));
       } else {
         const h = tag.hook;
         M(this.hookGroup, new THREE.Matrix4().makeTranslation(GLASS_R, GLASS_H, -tag.settings.hookWidth / 2));
