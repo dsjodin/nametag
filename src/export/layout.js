@@ -31,10 +31,11 @@ function meshBounds(meshes) {
 
 /**
  * objects: [{ name, meshes, group }] where group 'tag' objects come first and every other group
- * starts on a plate of its own. Returns 3MF items with x, y (translation) and plate (1-based),
+ * starts on a plate of its own. Bambu Studio and OrcaSlicer only honour plates in their own
+ * project files, so the app uses separate: true and writes one 3MF per plate. Returns 3MF items with x, y (translation) and plate (1-based),
  * plus the plates' names.
  */
-export function layoutPlates(objects, plate, { margin = 8, gap = 5 } = {}) {
+export function layoutPlates(objects, plate, { margin = 8, gap = 5, separate = false } = {}) {
   const groups = [];
   for (const o of objects) {
     let g = groups.find((x) => x.key === o.group);
@@ -68,7 +69,8 @@ export function layoutPlates(objects, plate, { margin = 8, gap = 5 } = {}) {
     const on = placed.filter((q) => q.plate === p);
     const maxX = Math.max(...on.map((q) => q.x + q.b.w)), maxY = Math.max(...on.map((q) => q.y + q.b.h));
     const sx = (plate.w - (maxX - margin)) / 2 - margin, sy = (plate.d - (maxY - margin)) / 2 - margin;
-    const [ox, oy] = plateOrigin(p, count, plate);
+    // separate: every plate becomes a file of its own, so each sits at the bed's origin.
+    const [ox, oy] = separate ? [0, 0] : plateOrigin(p, count, plate);
     for (const q of on) {
       items.push({ name: q.o.name, meshes: q.o.meshes, plate: p + 1, x: ox + q.x + sx - q.b.minX, y: oy + q.y + sy - q.b.minY });
     }

@@ -328,22 +328,33 @@ function objectsFor(name, meshes) {
   const tag = meshes.filter((m) => m.role !== 'hook');
   const hook = meshes.filter((m) => m.role === 'hook');
   const out = [{ name, meshes: strip(tag), group: 'tag' }];
-  if (hook.length) out.push({ name: `${name} ${hook[0].name.toLowerCase()}`, meshes: strip(hook), group: 'hook' });
+  if (hook.length) out.push({ name: `${name} ${hook[0].name.toLowerCase()}`, meshes: strip(hook), group: 'hook', kind: hook[0].name === 'Klips' ? 'clip' : 'hook' });
   return out;
 }
 
-const PLATE_NAMES = { tag: 'Namnbrickor', hook: 'Krokar och klips' };
-
-function build3MFOnPlates(objects) {
+// Bambu Studio and OrcaSlicer only read build plates from their own project files, so the tags
+// and the hooks go into 3MF files of their own, each centred on the plate; more files when they
+// do not fit on one plate.
+function plateFiles(base, objects) {
   const plate = PLATES[state.printerPlate] || PLATES.bbl256;
-  const { items, plates } = layoutPlates(objects, plate);
-  return build3MF(items, plates.map((g) => PLATE_NAMES[g] || g));
+  const { items, plates } = layoutPlates(objects, plate, { separate: true });
+  const files = {};
+  const suffix = { tag: '', hook: objects.find((o) => o.group === 'hook')?.kind === 'clip' ? '-klips' : '-krokar' };
+  plates.forEach((g, i) => {
+    const sameGroup = plates.filter((x) => x === g).length;
+    const nr = sameGroup > 1 ? `-${plates.slice(0, i + 1).filter((x) => x === g).length}` : '';
+    files[`${base}${suffix[g] ?? `-${g}`}${nr}.3mf`] = build3MF(items.filter((it) => it.plate === i + 1));
+  });
+  return files;
 }
 
 $('#dl3mf').addEventListener('click', () => {
   if (!current || current.tag.empty) return;
   const name = safeName(state.text);
-  download(build3MFOnPlates(objectsFor(name, current.meshes)), `${name}.3mf`, 'model/3mf');
+  const files = plateFiles(name, objectsFor(name, current.meshes));
+  const names = Object.keys(files);
+  if (names.length === 1) download(files[names[0]], names[0], 'model/3mf');
+  else download(zipFiles(files), `${name}-3mf.zip`, 'application/zip');
 });
 
 $('#dlStl').addEventListener('click', () => {
@@ -358,18 +369,25 @@ $('#dlBatch').addEventListener('click', async () => {
   const names = $('#batchNames').value.split('\n').map((s) => s.trim()).filter(Boolean);
   if (!names.length) { toast('Skriv minst ett namn, ett per rad.'); return; }
   const font = await loadFont(state.font);
+  // With a total width, every name would get its own letter size, and a short name huge letters.
+  // Use one letter height for all instead: the one that makes the longest name the chosen width.
+  let opts = { ...state };
+  if (state.sizeMode === 'width' && $('#batchSameSize').checked) {
+    const caps = names.map((n) => buildTag(font, { ...state, text: n })).filter((t) => !t.empty).map((t) => t.capHeight);
+    if (caps.length) opts = { ...state, sizeMode: 'cap', capHeight: Math.min(...caps) };
+  }
   const files = {};
   const all = [];
   for (const n of names) {
-    const tag = buildTag(font, { ...state, text: n });
+    const tag = buildTag(font, { ...opts, text: n });
     if (tag.empty) continue;
     const objects = objectsFor(safeName(n), tagMeshes(tag));
-    files[`${safeName(n)}.3mf`] = build3MFOnPlates(objects);
+    for (const [f, data] of Object.entries(plateFiles(safeName(n), objects))) files[`en-och-en/${f}`] = data;
     all.push(...objects);
   }
-  // All tags first, then all hooks, so the hooks end up on plates of their own.
+  // All tags first, then all hooks, so the hooks get files of their own.
   all.sort((a, b) => (a.group === b.group ? 0 : a.group === 'tag' ? -1 : 1));
-  files['alla-namn.3mf'] = build3MFOnPlates(all);
+  Object.assign(files, plateFiles('alla-namn', all));
   download(zipFiles(files), 'namnbrickor.zip', 'application/zip');
 });
 

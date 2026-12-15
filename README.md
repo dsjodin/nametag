@@ -14,7 +14,7 @@ Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webb
   - *Klips*: ett separat klips med ett rakt ben som skjuts in i en ficka i taggens överkant, en överliggare över kanten och ett snett ben som nyper glaset mot taggens baksida. Nypet är en mjuk båge, och spetsen viker av lite utåt (standard 20° från lodrätt) så att kanten glider in. Fickan sitter rakt ovanför tyngdpunkten, och basen delas i tre lager (under, runt och över fickan) så att fickan blir en tunnel. Basen behöver vara minst klipsets tjocklek + spelet + 1,2 mm.
   - *På kanten*: klämman byggs in i taggen rakt under tyngdpunkten, och taggen står upprätt på kanten som en skylt.
   - Glasets godstjocklek, grepp, klämmans djup och benens tjocklek går att ställa in.
-- **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer). I Bambu Studio och OrcaSlicer får delarna namn (Bas, Text …) och filament efter färg via `Metadata/model_settings.config`. Krokar och klips blir egna objekt på en egen byggplatta. Slicern placerar objekten efter var de ligger, så exporten behöver veta plattans storlek (A1 mini, A1/P1/X1 eller H2D). Batch fyller på med fler plattor vid behov, först taggarna och sedan krokarna, STL per färg i en zip, och batch med många namn på en gång.
+- **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer). I Bambu Studio och OrcaSlicer får delarna namn (Bas, Text …) och filament efter färg via `Metadata/model_settings.config`. Krokar och klips exporteras som en egen 3MF-fil (Bambu Studio och OrcaSlicer läser bara byggplattor ur sina egna projektfiler), så de kan läggas på en egen platta: öppna taggens fil, lägg till en platta, markera den och importera krokens fil. Varje fil är centrerad på plattan för vald skrivare (A1 mini, A1/P1/X1 eller H2D), och delas upp i flera filer om allt inte ryms. Vid batch med total bredd får alla namn samma bokstavshöjd, den som gör det längsta namnet så brett som valt (går att stänga av), STL per färg i en zip, och batch med många namn på en gång.
 
 ## Kom igång utan installation
 
@@ -58,7 +58,7 @@ En utskrift har inte helt jämn densitet (väggar och topplager är solida, insi
 | --- | --- |
 | `src/geom/clip.js` | Polygonoperationer ovanpå Clipper (union, offset, tyngdpunkt, strålar) |
 | `src/geom/text.js` | Text till polygoner med opentype.js, symboler och radlayout |
-| `src/export/layout.js` | Placering på byggplattor som i Bambu Studio och OrcaSlicer |
+| `src/export/layout.js` | Packning och centrering på byggplattan |
 | `src/geom/tag.js` | Lager, öglans placering, glaskrok och slits |
 | `src/geom/mesh.js` | Extrudering till vattentäta trianglar |
 | `src/export/export.js` | 3MF och STL |

@@ -222,14 +222,14 @@
 
       <section>
         <h2>Exportera</h2>
-        <label class="field">Skrivare (storlek på byggplattorna i 3MF)
+        <label class="field">Skrivare (storlek på byggplattan)
           <select data-key="printerPlate">
             <option value="a1mini">Bambu A1 mini (180 × 180)</option>
             <option value="bbl256">Bambu A1, P1, X1 (256 × 256)</option>
             <option value="h2d">Bambu H2D (350 × 320)</option>
           </select>
         </label>
-        <p class="note small">Krokar och klips hamnar på en egen byggplatta i Bambu Studio och OrcaSlicer. Välj din skrivare så att de hamnar rätt.</p>
+        <p class="note small">Krokar och klips kommer i en egen 3MF-fil, så att de kan skrivas ut på en egen platta. I Bambu Studio och OrcaSlicer: öppna taggens fil, lägg till en platta med +, markera den och importera krokens fil (Ctrl+I). Blir det fler än vad som ryms på en platta delas filerna upp.</p>
         <div class="buttons">
           <button type="button" class="primary" id="dl3mf">Ladda ner 3MF (flerfärg)</button>
           <button type="button" id="dlStl">STL per färg (zip)</button>
@@ -238,6 +238,7 @@
           <summary>Många namn på en gång</summary>
           <p class="note small">Ett namn per rad. Använd | för radbrytning inom ett namn, till exempel <code>Lisa|Postman</code>.</p>
           <textarea id="batchNames" rows="5" placeholder="Ava&#10;Theo&#10;Nora"></textarea>
+          <label class="check" data-show="sizeMode=width"><input type="checkbox" id="batchSameSize" checked /> Samma bokstavshöjd på alla (det längsta namnet får den valda bredden)</label>
           <button type="button" id="dlBatch">Skapa alla (zip med 3MF)</button>
         </details>
         <button type="button" class="link" id="reset">Återställ alla inställningar</button>
