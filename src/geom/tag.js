@@ -194,7 +194,7 @@ export function curlTip(x, y, legX, tb, gap, clampPts = null, t = tb, pass = 0) 
   };
   const tries = [];
   for (let rc = rcMax; rc >= rcMin - 1e-9; rc -= 0.1) tries.push([rc, 135]);
-  for (let deg = 120; deg >= 45; deg -= 15) tries.push([rcMin, deg]);
+  for (let deg = 120; deg >= 15; deg -= 15) tries.push([rcMin, deg]);
   const shapes = tries.map(([rc, deg]) => {
     const points = arc(rc, 0, (deg * Math.PI) / 180);
     return { points, gap: dist(points[points.length - 1]), top: y + rc * (deg >= 90 ? 1 : Math.sin((deg * Math.PI) / 180)) };
@@ -371,7 +371,13 @@ export function buildTag(font, input) {
       hook = { name: 'Glaskrok', role: 'hook', color: S.baseColor, paths: hp.paths, z0: 0, z1: S.hookWidth, info: hp.info };
       const mm = (v) => v.toFixed(1).replace('.', ',');
       if (hp.info.tipGap < tagThickness + 0.4) {
-        warnings.push(`Öglan är för smal för att spetsen ska kunna böja in och ändå släppa igenom taggen (öppningen blir ${mm(Math.max(0, hp.info.tipGap))} mm, basen är ${mm(tagThickness)} mm). Bredda öglan eller tunna av basen.`);
+        // Find the narrowest loop that lets the tag past the tip, so the advice is a number.
+        let fix = null;
+        for (let w = Math.ceil(S.hookLoopWidth * 2) / 2 + 0.5; w <= 20; w += 0.5) {
+          if (hookPaths({ ...S, hookLoopWidth: w }, tagThickness).info.tipGap >= tagThickness + 0.4) { fix = w; break; }
+        }
+        const how = fix ? `Ställ "Bredd på kroken där taggen hänger" på minst ${mm(fix)} mm.` : 'Gör basen tunnare eller kroken tunnare.';
+        warnings.push(`Taggen kommer inte förbi spetsen när du hänger på den: öppningen blir ${mm(Math.max(0, hp.info.tipGap))} mm, men basen (${mm(tagThickness)} mm) behöver ${mm(tagThickness + 0.4)} mm. ${how}`);
       } else if (hp.info.tipGap < S.hookGap - 0.05) {
         warnings.push(`Öglan är smal, så spetsen böjer in mindre och öppningen blir ${mm(hp.info.tipGap)} mm i stället för ${mm(S.hookGap)} mm. Det räcker för basen (${mm(tagThickness)} mm).`);
       }

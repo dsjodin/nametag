@@ -168,6 +168,18 @@ describe('narrow hook tip', () => {
 describe('too narrow hook loop', () => {
   it('warns when the tag cannot be threaded past the tip', () => {
     const r = buildTag(script, { glassMode: 'hook', glassThickness: 4, clampGrip: 1.6, clampDepth: 5, clampT: 1.9, hookLoopWidth: 3, hookT: 1.6, baseHeight: 2 });
-    expect(r.warnings.some((w) => w.includes('för smal för att spetsen'))).toBe(true);
+    const w = r.warnings.find((x) => x.includes('kommer inte förbi spetsen'));
+    expect(w).toBeTruthy();
+    const fix = Number(w.match(/minst ([\d,]+) mm/)[1].replace(',', '.'));
+    const ok = buildTag(script, { glassMode: 'hook', glassThickness: 4, clampGrip: 1.6, clampDepth: 5, clampT: 1.9, hookLoopWidth: fix, hookT: 1.6, baseHeight: 2 });
+    expect(ok.warnings.some((x) => x.includes('kommer inte förbi spetsen'))).toBe(false);
+  });
+});
+
+describe('user settings from the Matilda screenshot', () => {
+  it('passes with the suggested loop width', async () => {
+    const { hookPaths, DEFAULTS } = await import('../src/geom/tag.js');
+    const S = { ...DEFAULTS, glassThickness: 4, clampGrip: 1.6, clampDepth: 5, clampT: 1.6, hookT: 1.2, hookWidth: 2, hookTip: 1.5, hookGap: 2, hookLoopWidth: 3.5 };
+    expect(hookPaths(S, 1.6).info.tipGap).toBeGreaterThanOrEqual(2);
   });
 });
