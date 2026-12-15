@@ -134,8 +134,11 @@ export function clampProfile(g, grip, depth, t) {
 }
 
 /** Inner width of the J loop: the setting, but always at least the tag's thickness plus 1 mm of play. */
+// The part of the tag that sits in the hook is the tab with the hole, which is base only, so the
+// loop has to fit the base's thickness plus a little play.
+export const LOOP_PLAY = 0.6;
 export function hookLoopWidth(S, tagThickness) {
-  return Math.max(S.hookLoopWidth, tagThickness + 1);
+  return Math.max(S.hookLoopWidth, tagThickness + LOOP_PLAY);
 }
 
 /** Radius (centreline) of the J curve the tag hangs on. */
@@ -144,7 +147,7 @@ export function hookCurveRadius(S, tagThickness) {
   // the narrowest loop the tag fits in, so widening the hook makes it wider, not a bigger circle.
   const a = (hookLoopWidth(S, tagThickness) + S.hookT) / 2;
   // A wide loop gets a little deeper, so its bottom stays rounded and the tag still centres itself.
-  const b = Math.min(a, Math.max((tagThickness + 1 + S.hookT) / 2, 0.5 * a));
+  const b = Math.min(a, Math.max((tagThickness + LOOP_PLAY + S.hookT) / 2, 0.5 * a));
   return { a, b };
 }
 
@@ -333,12 +336,12 @@ export function buildTag(font, input) {
     stand = { x: cx, rimY: oy, gap: 2 * c.pin };
   } else if (S.glassMode === 'hook' || S.loopEnabled) {
     let r = S.holeDiameter / 2;
-    const tagThickness = zt;
+    const tagThickness = zb; // the tab with the hole is base only
     if (S.glassMode === 'hook') {
       // The hole has to fit the wire's cross-section plus the bend of the curve through the tag.
       const minD = Math.hypot(S.hookT, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, tagThickness).b, tagThickness);
-      if (S.hookLoopWidth < tagThickness + 1) {
-        warnings.push(`Krokens ögla är breddad till ${(tagThickness + 1).toFixed(1).replace('.', ',')} mm så att taggen får plats.`);
+      if (S.hookLoopWidth < tagThickness + LOOP_PLAY) {
+        warnings.push(`Krokens ögla är breddad till ${(tagThickness + LOOP_PLAY).toFixed(1).replace('.', ',')} mm så att basen (${String(tagThickness).replace('.', ',')} mm) får plats.`);
       }
       if (S.holeDiameter < minD) {
         r = minD / 2;
@@ -406,6 +409,7 @@ export function buildTag(font, input) {
     hook: hook && { ...hook.info, dx: hook.dx, dy: hook.dy, plateBounds: hook.plateBounds },
     bounds: tb,
     height: zt,
+    baseHeight: zb,
     stats: { volume, grams: (volume / 1000) * PLA_DENSITY },
     warnings,
   };

@@ -133,3 +133,14 @@ describe('hook loop width and thickness', () => {
     expect(hookPaths({ ...DEFAULTS, hookT: 3.4 }, 4.2).info.pinchGap).toBeCloseTo(hookPaths({ ...DEFAULTS, hookT: 2 }, 4.2).info.pinchGap, 3);
   });
 });
+
+describe('narrow hook loop', () => {
+  it('lets the loop go down to 3 mm when the base is thin enough', async () => {
+    const thin = buildTag(script, { glassMode: 'hook', hookLoopWidth: 3, baseHeight: 2, hookT: 1.4, hookWidth: 2 });
+    expect(thin.hook.loopWidth).toBeCloseTo(3, 1);
+    expect(thin.warnings.some((w) => w.includes('breddad'))).toBe(false);
+    const thick = buildTag(script, { glassMode: 'hook', hookLoopWidth: 3, baseHeight: 3 });
+    expect(thick.hook.loopWidth).toBeCloseTo(3.6, 1);
+    expect(thick.warnings.some((w) => w.includes('breddad'))).toBe(true);
+  });
+});

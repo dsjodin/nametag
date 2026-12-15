@@ -177,7 +177,7 @@ export class Viewer {
         M(this.hookGroup, new THREE.Matrix4().makeTranslation(GLASS_R, GLASS_H, -tag.settings.hookWidth / 2));
         // Tag hangs on the hook bar, its face pointing away from the glass.
         const holeY = GLASS_H + h.barTop - tag.loop.r;
-        const backX = GLASS_R + h.hangX - tag.height / 2; // tag centred on the lowest point of the curve
+        const backX = GLASS_R + h.hangX - tag.baseHeight / 2; // the base (the tab in the hook) centred on the lowest point
         const basis = new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
         this.hangBase = new THREE.Matrix4().makeTranslation(backX, holeY, 0).multiply(basis);
         this.startSwing(animate);
