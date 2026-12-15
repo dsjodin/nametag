@@ -6,11 +6,12 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const f = (v) => (Math.round(v * 10000) / 10000).toString();
 
 /**
- * items: [{ name, meshes: [{ name, color, mesh }], x, y }]
+ * items: [{ name, meshes: [{ name, color, mesh }], x, y, plate }]
  * Each item becomes one object made of components, so slicers keep the parts
- * together and let you assign a filament per part.
+ * together and let you assign a filament per part. plateNames (optional) lists the build plates
+ * for Bambu Studio and OrcaSlicer; item.plate (1-based) says which plate an item is on.
  */
-export function build3MF(items) {
+export function build3MF(items, plateNames = null) {
   const colors = [];
   const colorIndex = (c) => {
     const h = hex(c);
@@ -22,6 +23,7 @@ export function build3MF(items) {
   const objects = [];
   const build = [];
   const settings = []; // Metadata/model_settings.config: part names and filaments for Bambu Studio and Orca
+  const itemIds = [];
   for (const item of items) {
     const compIds = [];
     const parts = [];
@@ -44,6 +46,7 @@ export function build3MF(items) {
       `<object id="${pid}" name="${esc(item.name)}" type="model"><components>` +
       compIds.map((c) => `<component objectid="${c}"/>`).join('') + '</components></object>',
     );
+    itemIds.push(pid);
     settings.push(`<object id="${pid}"><metadata key="name" value="${esc(item.name)}"/><metadata key="extruder" value="1"/>${parts.join('')}</object>`);
     build.push(`<item objectid="${pid}" transform="1 0 0 0 1 0 0 0 1 ${f(item.x || 0)} ${f(item.y || 0)} 0"/>`);
   }
@@ -57,6 +60,14 @@ export function build3MF(items) {
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
     '<Default Extension="config" ContentType="text/xml"/></Types>';
+  if (plateNames) {
+    plateNames.forEach((pn, i) => {
+      const inst = items.map((it, k) => (it.plate === i + 1
+        ? `<model_instance><metadata key="object_id" value="${itemIds[k]}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="${itemIds[k]}"/></model_instance>`
+        : '')).join('');
+      settings.push(`<plate><metadata key="plater_id" value="${i + 1}"/><metadata key="plater_name" value="${esc(pn)}"/><metadata key="locked" value="false"/>${inst}</plate>`);
+    });
+  }
   const config = '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + settings.join('') + '</config>';
   const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';

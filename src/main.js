@@ -1,5 +1,6 @@
 import { DEFAULTS, buildTag } from './geom/tag.js';
 import { tagMeshes } from './geom/mesh.js';
+import { PLATES, layoutPlates } from './export/layout.js';
 import { build3MF, buildSTL, zipFiles, safeName } from './export/export.js';
 import { FONTS, loadFont, cssFamily, addUploadedFont } from './fonts.js';
 import { Viewer } from './viewer.js';
@@ -321,17 +322,28 @@ function toast(msg) {
   toast.t = setTimeout(() => { el.hidden = true; }, 6000);
 }
 
-const BED = { x: 100, y: 100 };
+// The tag on one build plate and its glass hook or clip on a plate of its own.
+function objectsFor(name, meshes) {
+  const strip = (ms) => ms.map((m) => ({ name: m.name, color: m.color, mesh: m.mesh }));
+  const tag = meshes.filter((m) => m.role !== 'hook');
+  const hook = meshes.filter((m) => m.role === 'hook');
+  const out = [{ name, meshes: strip(tag), group: 'tag' }];
+  if (hook.length) out.push({ name: `${name} ${hook[0].name.toLowerCase()}`, meshes: strip(hook), group: 'hook' });
+  return out;
+}
 
-function itemFor(name, meshes) {
-  return { name, meshes: meshes.map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })) };
+const PLATE_NAMES = { tag: 'Namnbrickor', hook: 'Krokar och klips' };
+
+function build3MFOnPlates(objects) {
+  const plate = PLATES[state.printerPlate] || PLATES.bbl256;
+  const { items, plates } = layoutPlates(objects, plate);
+  return build3MF(items, plates.map((g) => PLATE_NAMES[g] || g));
 }
 
 $('#dl3mf').addEventListener('click', () => {
   if (!current || current.tag.empty) return;
   const name = safeName(state.text);
-  const item = { ...itemFor(name, current.meshes), x: BED.x, y: BED.y };
-  download(build3MF([item]), `${name}.3mf`, 'model/3mf');
+  download(build3MFOnPlates(objectsFor(name, current.meshes)), `${name}.3mf`, 'model/3mf');
 });
 
 $('#dlStl').addEventListener('click', () => {
@@ -347,33 +359,17 @@ $('#dlBatch').addEventListener('click', async () => {
   if (!names.length) { toast('Skriv minst ett namn, ett per rad.'); return; }
   const font = await loadFont(state.font);
   const files = {};
-  const items = [];
-  let x = 0, y = 0, rowH = 0;
-  const maxW = 220, gap = 6;
+  const all = [];
   for (const n of names) {
     const tag = buildTag(font, { ...state, text: n });
     if (tag.empty) continue;
-    const meshes = tagMeshes(tag);
-    const name = safeName(n);
-    files[`${name}.3mf`] = build3MF([{ ...itemFor(name, meshes), x: BED.x, y: BED.y }]);
-    // Footprint including a glass hook placed next to the tag.
-    let minX = tag.bounds.minX, maxX = tag.bounds.maxX, minY = tag.bounds.minY, maxY = tag.bounds.maxY;
-    for (const p of tag.parts) if (p.role === 'hook') {
-      for (const path of p.paths) for (const q of path) {
-        const px = q.X / 1000 + p.dx, py = q.Y / 1000 + p.dy;
-        minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
-      }
-    }
-    const w = maxX - minX, h = maxY - minY;
-    if (x > 0 && x + w > maxW) { x = 0; y += rowH + gap; rowH = 0; }
-    items.push({ ...itemFor(name, meshes), x: x - minX, y: -(y + maxY) });
-    x += w + gap;
-    rowH = Math.max(rowH, h);
+    const objects = objectsFor(safeName(n), tagMeshes(tag));
+    files[`${safeName(n)}.3mf`] = build3MFOnPlates(objects);
+    all.push(...objects);
   }
-  // Shift the combined layout so it starts near the bed corner.
-  const shiftY = y + rowH + 10;
-  for (const it of items) { it.x += 10; it.y += shiftY; }
-  files['alla-namn.3mf'] = build3MF(items);
+  // All tags first, then all hooks, so the hooks end up on plates of their own.
+  all.sort((a, b) => (a.group === b.group ? 0 : a.group === 'tag' ? -1 : 1));
+  files['alla-namn.3mf'] = build3MFOnPlates(all);
   download(zipFiles(files), 'namnbrickor.zip', 'application/zip');
 });
 

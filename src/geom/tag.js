@@ -50,6 +50,7 @@ export const DEFAULTS = {
   clipPlay: 0.3, // play in the pocket around the clip
   clipFlare: 3, // length of the lead-in at the end of the inner leg
   clipFlareAngle: 20, // its angle from vertical, away from the outer leg
+  printerPlate: 'bbl256', // build plate size for placing the 3MF's plates (export only)
   hookLoopWidth: 9, // inner width of the J loop the tag hangs in
   hookTip: 5, // straight rise of the J before the tip curls inward
   hookGap: 4, // opening between the curled tip and the hook's leg, for threading the tag on
