@@ -155,31 +155,51 @@ export function hookCurveRadius(S, tagThickness) {
  * Inward curl at the end of the J: an arc that starts going up at (x, y) and bends back toward
  * the leg at legX. Its end stays `gap` (surface to surface) away from the leg.
  */
-export function curlTip(x, y, legX, tb, gap) {
+export function curlTip(x, y, legX, tb, gap, clampPts = null, t = tb, pass = 0) {
   const room = x - legX - tb - gap; // how far the tip may move inward
   // Up, over by 90°, straight inward while there is room, then 45° further down toward the loop.
   // The curl keeps a small radius, so a wide hook gets a longer straight top, not a taller tip.
   const k = 1 + Math.SQRT1_2;
-  let rc = Math.min(Math.max(1.6, tb), room / k);
-  let sweep = (135 * Math.PI) / 180;
-  let run = 0;
-  if (rc < 1.6) {
-    // Not much room: a smaller, gentler curl.
-    rc = 1.6;
-    sweep = Math.acos(Math.max(-1, Math.min(1, 1 - Math.max(0, room) / rc)));
-  } else {
-    run = room - k * rc;
+  const rcMin = Math.max(1, tb / 2 + 0.4);
+  const rcMax = Math.max(1.6, tb);
+  const arc = (rc, run = 0, sweep = (135 * Math.PI) / 180) => {
+    const pts = [];
+    const n = 24;
+    for (let i = 1; i <= n; i++) {
+      const a = (sweep * i) / n;
+      const shift = a > Math.PI / 2 ? run : 0;
+      if (shift && (sweep * (i - 1)) / n <= Math.PI / 2) pts.push([x - rc - run, y + rc]);
+      pts.push([x - rc - shift + rc * Math.cos(a), y + rc * Math.sin(a)]);
+    }
+    return pts;
+  };
+  if (room / k >= rcMin || !clampPts) {
+    const rc = Math.max(rcMin, Math.min(rcMax, room / k));
+    const run = Math.max(0, room - k * rc);
+    const points = arc(rc, run);
+    const end = points[points.length - 1];
+    return { points, gap: end[0] - legX - tb, top: y + rc };
   }
-  const points = [];
-  const n = 24;
-  for (let i = 1; i <= n; i++) {
-    const a = (sweep * i) / n;
-    const shift = a > Math.PI / 2 ? run : 0;
-    if (shift && points.length && (sweep * (i - 1)) / n <= Math.PI / 2) points.push([x - rc - run, y + rc]);
-    points.push([x - rc - shift + rc * Math.cos(a), y + rc * Math.sin(a)]);
-  }
-  const end = points[points.length - 1];
-  return { points, gap: end[0] - legX - tb, top: y + (sweep >= Math.PI / 2 ? rc : rc * Math.sin(sweep)) };
+  // A narrow loop: the tip stays at its height and still bends inward, as far as the opening to
+  // the clamp allows. First the opening asked for, else one the tag's tab can still pass through.
+  const dist = (p) => {
+    let best = Infinity;
+    for (let i = 0; i < clampPts.length - 1; i++) {
+      const [ax, ay] = clampPts[i], [bx, by] = clampPts[i + 1];
+      const dx = bx - ax, dy = by - ay;
+      const u = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(p[0] - ax - u * dx, p[1] - ay - u * dy));
+    }
+    return best - tb / 2 - t / 2;
+  };
+  const tries = [];
+  for (let rc = rcMax; rc >= rcMin - 1e-9; rc -= 0.1) tries.push([rc, 135]);
+  for (let deg = 120; deg >= 45; deg -= 15) tries.push([rcMin, deg]);
+  const shapes = tries.map(([rc, deg]) => {
+    const points = arc(rc, 0, (deg * Math.PI) / 180);
+    return { points, gap: dist(points[points.length - 1]), top: y + rc * (deg >= 90 ? 1 : Math.sin((deg * Math.PI) / 180)) };
+  });
+  return shapes.find((c) => c.gap >= gap) || shapes.find((c) => c.gap >= pass) || shapes[shapes.length - 1];
 }
 
 /** How far a curved wire of radius R bends away from straight over a hole of length L. */
@@ -215,7 +235,7 @@ export function hookPaths(S, tagThickness) {
   const tipH = Math.max(1, S.hookTip);
   const right = [C[0] + ea, C[1] + tipH];
   const tb = S.hookT;
-  const tip = curlTip(right[0], right[1], Q[0], tb, S.hookGap);
+  const tip = curlTip(right[0], right[1], Q[0], tb, S.hookGap, clamp, t, tagThickness + 0.4);
   const path = [...clamp, ...curve, right, ...tip.points];
   // The clamp keeps its own thickness (it decides the grip); the hook gets its own (it carries the
   // tag). The change happens gradually over the first quarter of the loop, so there is no step.
@@ -349,6 +369,12 @@ export function buildTag(font, input) {
       }
       const hp = hookPaths(S, tagThickness);
       hook = { name: 'Glaskrok', role: 'hook', color: S.baseColor, paths: hp.paths, z0: 0, z1: S.hookWidth, info: hp.info };
+      const mm = (v) => v.toFixed(1).replace('.', ',');
+      if (hp.info.tipGap < tagThickness + 0.4) {
+        warnings.push(`Öglan är för smal för att spetsen ska kunna böja in och ändå släppa igenom taggen (öppningen blir ${mm(Math.max(0, hp.info.tipGap))} mm, basen är ${mm(tagThickness)} mm). Bredda öglan eller tunna av basen.`);
+      } else if (hp.info.tipGap < S.hookGap - 0.05) {
+        warnings.push(`Öglan är smal, så spetsen böjer in mindre och öppningen blir ${mm(hp.info.tipGap)} mm i stället för ${mm(S.hookGap)} mm. Det räcker för basen (${mm(tagThickness)} mm).`);
+      }
     }
     const dir = loopDirectionDeg(S);
     const U = M ? union(T, M) : T;

@@ -144,3 +144,30 @@ describe('narrow hook loop', () => {
     expect(thick.warnings.some((w) => w.includes('breddad'))).toBe(true);
   });
 });
+
+describe('narrow hook tip', () => {
+  it('still curls inward when the loop is narrow, without growing taller', async () => {
+    const { hookPaths, DEFAULTS } = await import('../src/geom/tag.js');
+    for (const lw of [4.5, 6]) {
+      const S = { ...DEFAULTS, glassThickness: 4, clampGrip: 1.6, clampDepth: 5, clampT: 1.9, hookLoopWidth: lw, hookT: 1.6 };
+      const { info, paths } = hookPaths(S, 2);
+      expect(info.tipGap).toBeGreaterThanOrEqual(Math.min(S.hookGap, 2.4) - 0.05); // the 2 mm base passes
+      // the tip stays at its set height, it does not grow taller to make room
+      expect(info.tipTop).toBeLessThan(info.barY + info.depth + S.hookTip + 2.2);
+      // the tip ends inward of the upright, over the loop: the hook reaches past it toward the glass
+      const pts = paths.flat().map((q) => [q.X / 1000, q.Y / 1000]);
+      const upright = info.hangX + (info.loopWidth + info.t) / 2; // centreline of the rising tip
+      const outer = pts.filter(([x]) => x > info.hangX);
+      const top = outer.reduce((a, b) => (b[1] > a[1] ? b : a));
+      expect(top[0]).toBeLessThan(upright - 0.5); // the highest point is already bent inward
+      expect(info.tipTop).toBeGreaterThan(info.barY + 4);
+    }
+  });
+});
+
+describe('too narrow hook loop', () => {
+  it('warns when the tag cannot be threaded past the tip', () => {
+    const r = buildTag(script, { glassMode: 'hook', glassThickness: 4, clampGrip: 1.6, clampDepth: 5, clampT: 1.9, hookLoopWidth: 3, hookT: 1.6, baseHeight: 2 });
+    expect(r.warnings.some((w) => w.includes('för smal för att spetsen'))).toBe(true);
+  });
+});
