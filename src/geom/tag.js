@@ -70,7 +70,6 @@ export function centreOfMass(parts) {
 }
 
 export function loopDirectionDeg(S) {
-  if (S.glassMode === 'hook') return 90;
   switch (S.loopPlacement) {
     case 'left': return 180;
     case 'right': return 0;

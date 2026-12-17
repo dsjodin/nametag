@@ -207,3 +207,14 @@ describe('glass clip with pocket', () => {
   });
 });
 const DEFAULTS_GRIP = 0.6;
+
+describe('glass hook with the loop on a short side', () => {
+  it('puts the loop on the left and hangs the tag vertically, balanced', () => {
+    const r = buildTag(bold, { text: 'Logan', glassMode: 'hook', loopPlacement: 'left' });
+    expect(r.loop.x).toBeLessThan(r.com.x - 10); // on the left end
+    expect(Math.abs(Math.abs(r.hangDeg) - 90)).toBeLessThan(0.3); // hangs vertical
+    // the hole is still on the line through the centre of mass
+    expect(Math.abs(r.loop.y - r.com.y)).toBeLessThan(0.05);
+    expect(r.hook).toBeTruthy();
+  });
+});

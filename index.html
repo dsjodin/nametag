@@ -127,7 +127,9 @@
 
         <div data-show="glassMode=none">
           <label class="check"><input type="checkbox" data-key="loopEnabled" /> Ögla</label>
-          <div data-show="loopEnabled">
+        </div>
+        <div data-show="loopVisible">
+          <div>
             <div class="seg seg4" data-key="loopPlacement">
               <button type="button" value="top">Upptill</button>
               <button type="button" value="left">Vänster</button>
@@ -137,7 +139,7 @@
             <label class="field" data-show="loopPlacement=angle">Riktning från tyngdpunkten <output></output>
               <input type="range" data-key="loopAngle" min="-180" max="180" step="1" data-unit="°" />
             </label>
-            <p class="note">Öglan placeras på linjen genom tyngdpunkten. Upptill hänger texten vågrätt, vänster eller höger ger en lodrät tagg.</p>
+            <p class="note">Öglan placeras på linjen genom tyngdpunkten. Upptill hänger texten vågrätt, vänster eller höger ger en lodrät tagg. Det gäller även på glaskroken.</p>
           </div>
         </div>
 
