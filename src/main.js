@@ -60,7 +60,7 @@ function testShow(expr) {
 function syncUI() {
   for (const el of $$('[data-key]')) {
     const k = el.dataset.key;
-    if (el.classList.contains('seg')) {
+    if (el.matches('.seg, .usage')) {
       for (const b of $$('button', el)) b.classList.toggle('on', b.value === String(state[k]));
     } else if (el.type === 'checkbox') {
       el.checked = Boolean(state[k]);
@@ -73,6 +73,11 @@ function syncUI() {
   for (const el of $$('[data-color]')) renderSwatches(el);
   renderLineColors();
   renderFontGrid();
+  const ap = activePreset();
+  for (const b of $$('[data-preset]')) b.classList.toggle('on', b.dataset.preset === ap);
+  for (const b of $$('#fontFilter button')) b.classList.toggle('on', b.value === fontKind);
+  $('#undo').disabled = !past.length;
+  $('#redo').disabled = !future.length;
   const vm = $('#viewMode');
   const hasLoop = state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled);
   $('button[value=hang]', vm).disabled = !hasLoop || state.glassMode === 'stand' || state.glassMode === 'clip';
@@ -87,7 +92,43 @@ function updateOutput(el) {
   if (out) out.textContent = `${fmt(el.value, 2)} ${el.dataset.unit || ''}`.trim();
 }
 
+// ---------- undo ----------
+// One step per burst of changes: dragging a slider is one step, not one per pixel.
+const past = [], future = [];
+let burst = null;
+function remember() {
+  if (!burst) {
+    past.push(JSON.stringify(state));
+    if (past.length > 100) past.shift();
+    future.length = 0;
+  }
+  clearTimeout(burst);
+  burst = setTimeout(() => { burst = null; }, 600);
+}
+function restore(from, to) {
+  if (!from.length) return;
+  to.push(JSON.stringify(state));
+  state = { ...DEFAULTS, ...JSON.parse(from.pop()) };
+  clearTimeout(burst); burst = null;
+  save();
+  gridKey = '';
+  syncUI();
+  schedule();
+}
+const undo = () => restore(past, future);
+const redo = () => restore(future, past);
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  if (e.target.matches('textarea, input[type=text]')) return; // the text box has its own undo
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+});
+
 function set(k, v) {
+  remember();
   state[k] = v;
   save();
   syncUI();
@@ -100,7 +141,7 @@ function save() {
 
 for (const el of $$('[data-key]')) {
   const k = el.dataset.key;
-  if (el.classList.contains('seg')) {
+  if (el.matches('.seg, .usage')) {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b) set(k, b.value);
@@ -139,8 +180,17 @@ const PRESETS = {
   initial: { layoutMode: 'initial', midColor: '#ffffff', textColor: '#e53935', baseColor: '#1e88e5' },
   charm: { charm: 'heart' },
 };
+// The style whose settings match the current ones is marked as chosen.
+function activePreset() {
+  for (const [name, pr] of Object.entries(PRESETS)) {
+    const want = { ...Object.fromEntries(STYLE_KEYS.map((k) => [k, DEFAULTS[k]])), ...pr };
+    if (Object.entries(want).every(([k, v]) => String(state[k]).toLowerCase() === String(v).toLowerCase())) return name;
+  }
+  return null;
+}
 for (const b of $$('[data-preset]')) {
   b.addEventListener('click', () => {
+    remember();
     for (const k of STYLE_KEYS) state[k] = DEFAULTS[k];
     Object.assign(state, PRESETS[b.dataset.preset]);
     if (state.layoutMode !== 'initial' && state.glassMode === 'none') state.loopEnabled = true;
@@ -195,14 +245,22 @@ function renderLineColors() {
 }
 
 let gridKey = '';
+let fontKind = '';
+$('#fontFilter').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  fontKind = b.value;
+  syncUI();
+});
 function renderFontGrid() {
   const grid = $('#fontGrid');
   const sample = (lines()[0] || '').trim() || 'Namn';
-  const key = sample + '|' + state.font + '|' + FONTS.length;
+  const key = sample + '|' + state.font + '|' + FONTS.length + '|' + fontKind;
   if (key === gridKey) return;
   gridKey = key;
   grid.innerHTML = '';
   for (const f of FONTS) {
+    if (fontKind && f.kind !== fontKind && f.id !== state.font) continue;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'font-tile' + (f.id === state.font ? ' on' : '');
@@ -227,6 +285,20 @@ $('#fontUpload').addEventListener('change', async (e) => {
   }
 });
 
+// ---------- steps ----------
+const TAB_STORE = 'namnbricka-tab';
+function showTab(name) {
+  for (const el of $$('.tab')) el.hidden = el.dataset.tab !== name;
+  for (const b of $$('#rail [data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
+  $('#panel').scrollTop = 0;
+  try { localStorage.setItem(TAB_STORE, name); } catch { /* ignore */ }
+}
+for (const b of $$('#rail [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+for (const b of $$('[data-goto]')) b.addEventListener('click', () => showTab(b.dataset.goto));
+let startTab = 'text';
+try { startTab = localStorage.getItem(TAB_STORE) || 'text'; } catch { /* ignore */ }
+showTab($(`.tab[data-tab="${startTab}"]`) ? startTab : 'text');
+
 $('#viewMode').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
@@ -244,6 +316,7 @@ $('#reset').addEventListener('click', (e) => {
   }
   delete btn.dataset.armed;
   btn.textContent = 'Återställ alla inställningar';
+  remember();
   state = { ...DEFAULTS };
   save();
   gridKey = '';
@@ -381,6 +454,8 @@ $('#dl3mf').addEventListener('click', () => {
   if (names.length === 1) download(files[names[0]], names[0], 'model/3mf');
   else download(zipFiles(files), `${name}-3mf.zip`, 'application/zip');
 });
+
+$('#dl3mfPanel').addEventListener('click', () => $('#dl3mf').click());
 
 $('#dlStl').addEventListener('click', () => {
   if (!current || current.tag.empty) return;

@@ -92,6 +92,11 @@ export class Viewer {
   }
 
   setTag(tag, meshes) {
+    // Frame the view again when what is shown changes kind (a hook or clip comes or goes, or the
+    // tag changes size a lot), but not for small edits, so the view does not jump while sliding.
+    const sig = (t) => (t && !t.empty ? `${t.hook ? (t.hook.kind || 'hook') : '-'}` : '');
+    const size = (t) => (t && !t.empty ? Math.max(t.bounds.w, t.bounds.h) : 0);
+    if (this.tag && (sig(this.tag) !== sig(tag) || size(tag) > size(this.tag) * 1.6 || size(tag) < size(this.tag) / 1.6)) this.needsFit = true;
     this.tag = tag;
     for (const c of [...this.root.children]) this.disposeTree(c);
     this.root.clear();
@@ -234,6 +239,7 @@ export class Viewer {
     const tag = this.tag;
     if (!tag || tag.empty) return;
     let size = Math.max(tag.bounds.w, tag.bounds.h, 40);
+    let wide = tag.bounds.w;
     let target = this.target || new THREE.Vector3();
     if (this.activeMode === 'print' && tag.hook) {
       // Include the glass hook lying next to the tag on the plate.
@@ -241,6 +247,7 @@ export class Viewer {
       const minX = Math.min(b.minX, h.minX), maxX = Math.max(b.maxX, h.maxX);
       const minY = Math.min(b.minY, h.minY), maxY = Math.max(b.maxY, h.maxY);
       size = Math.max(maxX - minX, maxY - minY, 40);
+      wide = maxX - minX;
       target = new THREE.Vector3((minX + maxX) / 2, 0, -(minY + maxY) / 2);
     }
     let dir;
@@ -249,7 +256,7 @@ export class Viewer {
     else dir = new THREE.Vector3(0.9, 0.35, 0.75);
     const span = this.activeMode === 'hang'
       ? Math.max(size, Math.hypot(tag.com.x - tag.loop.x, tag.com.y - tag.loop.y) * 2 + 30)
-      : size;
+      : Math.max(size, (0.95 * wide) / Math.max(this.camera.aspect, 0.3)); // a narrow view needs more room sideways
     const dist = (this.activeMode === 'glass' ? Math.max(size, 110) * 1.45 : span * 1.85);
     this.camera.position.copy(target).add(dir.normalize().multiplyScalar(dist));
     this.controls.target.copy(target);

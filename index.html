@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Namnbricka</title>
-  <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Export till 3MF och STL." />
+  <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Det finns stilmallar som kontur, bricka, bagagelapp, initial och symboler. Export till 3MF och STL." />
   <link rel="stylesheet" href="./src/style.css" />
   <script>
     // Startup check: if the app has not started after a few seconds, show why on the page.
@@ -25,70 +25,150 @@
 </head>
 <body>
   <div class="app">
-    <aside class="panel">
-      <header class="brand">
-        <h1>Namnbricka</h1>
-        <p>3D-utskrivbara namnbrickor med ögla i jämvikt</p>
-      </header>
+    <nav class="rail" id="rail" aria-label="Steg">
+      <div class="brand">Namnbricka</div>
+      <button type="button" data-tab="text"><b>Text</b><span>Namn och storlek</span></button>
+      <button type="button" data-tab="font"><b>Font</b><span>Typsnitt</span></button>
+      <button type="button" data-tab="style"><b>Stil och form</b><span>Mallar, form, symbol</span></button>
+      <button type="button" data-tab="colors"><b>Färger och lager</b><span>Färg och höjd per lager</span></button>
+      <button type="button" data-tab="hang"><b>Upphängning</b><span>Ögla eller glas</span></button>
+      <button type="button" data-tab="export"><b>Exportera</b><span>Fil och många namn</span></button>
+    </nav>
+
+    <aside class="panel" id="panel">
       <p id="bootError" class="boot-error" hidden></p>
 
-      <section>
+      <section class="tab" data-tab="text">
         <h2>Text</h2>
-        <textarea data-key="text" rows="2" spellcheck="false" placeholder="Skriv ett namn"></textarea>
+        <p class="lead">Skriv namnet och välj hur stort det ska bli. Enter ger en ny rad.</p>
+        <textarea id="text" data-key="text" rows="2" spellcheck="false" placeholder="Skriv ett namn"></textarea>
         <div class="row hint">
-          <span>Enter ger ny rad.</span>
+          <span>Infoga:</span>
           <button type="button" class="chip" data-insert="♥">♥ hjärta</button>
           <button type="button" class="chip" data-insert="★">★ stjärna</button>
         </div>
-        <label class="field">Justering
-          <select data-key="align">
-            <option value="center">Centrerad</option>
-            <option value="left">Vänster</option>
-            <option value="right">Höger</option>
-          </select>
+
+        <h3>Storlek</h3>
+        <p class="note" data-show="layoutMode=initial">Med stilen Initial styrs storleken av bokstavens höjd under Stil och form.</p>
+        <div class="seg" data-key="sizeMode" data-show="layoutMode=name">
+          <button type="button" value="cap">Bokstavshöjd</button>
+          <button type="button" value="width">Total bredd</button>
+        </div>
+        <label class="field" data-show="sizeOnName=cap">Höjd på stora bokstäver <output></output>
+          <input id="capHeight" type="range" data-key="capHeight" min="5" max="60" step="0.5" data-unit="mm" />
         </label>
+        <label class="field" data-show="sizeOnName=width">Textens bredd <output></output>
+          <input id="width" type="range" data-key="width" min="20" max="240" step="1" data-unit="mm" />
+        </label>
+
+        <div data-show="layoutMode=name">
+          <h3>Riktning</h3>
+          <div class="seg" data-key="textDirection">
+            <button type="button" value="horizontal">Vågrät</button>
+            <button type="button" value="vertical">Lodrät, staplade bokstäver</button>
+          </div>
+        </div>
+
+        <div data-show="multiline">
+          <h3>Flera rader</h3>
+          <label class="field">Justering
+            <select id="align" data-key="align">
+              <option value="center">Centrerad</option>
+              <option value="left">Vänster</option>
+              <option value="right">Höger</option>
+            </select>
+          </label>
+          <label class="field">Radavstånd <output></output>
+            <input id="lineSpacing" type="range" data-key="lineSpacing" min="0.8" max="2.2" step="0.05" data-unit="×" />
+          </label>
+          <label class="field">Storlek på rad 2 och nedåt <output></output>
+            <input id="lineScale" type="range" data-key="lineScale" min="0.3" max="1" step="0.05" data-unit="×" />
+          </label>
+        </div>
+
+        <details class="more">
+          <summary>Fler inställningar</summary>
+          <label class="field">Teckenavstånd <output></output>
+            <input id="letterSpacing" type="range" data-key="letterSpacing" min="-3" max="6" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Förtjocka texten (för tunna fonter) <output></output>
+            <input id="textThicken" type="range" data-key="textThicken" min="0" max="1.5" step="0.05" data-unit="mm" />
+          </label>
+        </details>
+        <button type="button" class="next" data-goto="font">Nästa: Font</button>
       </section>
 
-      <section>
-        <h2>Stil</h2>
-        <div class="presets" id="presets">
-          <button type="button" class="chip" data-preset="standard">Standard</button>
-          <button type="button" class="chip" data-preset="outline">Skrivstil med kontur</button>
-          <button type="button" class="chip" data-preset="vertical">Lodrät</button>
-          <button type="button" class="chip" data-preset="pill">Bricka</button>
-          <button type="button" class="chip" data-preset="rim">Bricka med kant</button>
-          <button type="button" class="chip" data-preset="luggage">Bagagelapp</button>
-          <button type="button" class="chip" data-preset="initial">Initial</button>
-          <button type="button" class="chip" data-preset="charm">Med symbol</button>
+      <section class="tab" data-tab="font">
+        <h2>Font</h2>
+        <p class="lead">Klicka på en font. Proven visar ditt eget namn.</p>
+        <div class="seg" id="fontFilter">
+          <button type="button" value="">Alla</button>
+          <button type="button" value="Skrivstil">Skrivstil</button>
+          <button type="button" value="Fet">Fet</button>
+          <button type="button" value="Lekfull">Lekfull</button>
         </div>
-        <p class="note">En stil ändrar bara formen (och färgerna där stilen kräver det). Texten och fonten behålls.</p>
+        <div id="fontGrid" class="font-grid"></div>
+        <label class="upload" for="fontUpload">Ladda upp en egen font (TTF, OTF eller WOFF)</label>
+        <input id="fontUpload" class="file" type="file" accept=".ttf,.otf,.woff" />
+        <button type="button" class="next" data-goto="style">Nästa: Stil och form</button>
+      </section>
 
+      <section class="tab" data-tab="style">
+        <h2>Stil och form</h2>
+        <p class="lead">Välj en färdig stil, eller ställ in formen själv nedanför. Texten och fonten behålls.</p>
+        <div class="presets" id="presets">
+          <button type="button" data-preset="standard"><b>Enkel</b><span>Basen följer texten</span></button>
+          <button type="button" data-preset="outline"><b>Kontur</b><span>Mörk kant runt texten</span></button>
+          <button type="button" data-preset="vertical"><b>Lodrät</b><span>Staplade bokstäver</span></button>
+          <button type="button" data-preset="pill"><b>Bricka</b><span>Rundad med hål i brickan</span></button>
+          <button type="button" data-preset="rim"><b>Bricka med kant</b><span>Upphöjd kant runt om</span></button>
+          <button type="button" data-preset="luggage"><b>Bagagelapp</b><span>Vågig kant, liten rad 2</span></button>
+          <button type="button" data-preset="initial"><b>Initial</b><span>Namnet i en stor bokstav</span></button>
+          <button type="button" data-preset="charm"><b>Med symbol</b><span>Hjärta, stjärna, tass …</span></button>
+        </div>
+
+        <h3>Upplägg</h3>
         <div class="seg" data-key="layoutMode">
-          <button type="button" value="name">Namn</button>
+          <button type="button" value="name">Bara namnet</button>
           <button type="button" value="initial">Namnet i en stor initial</button>
         </div>
         <div data-show="layoutMode=initial">
           <label class="field">Bokstavens höjd <output></output>
-            <input type="range" data-key="initialHeight" min="30" max="120" step="1" data-unit="mm" />
+            <input id="initialHeight" type="range" data-key="initialHeight" min="30" max="120" step="1" data-unit="mm" />
           </label>
           <label class="field">Marginal runt namnet <output></output>
-            <input type="range" data-key="nameMargin" min="1" max="8" step="0.1" data-unit="mm" />
+            <input id="nameMargin" type="range" data-key="nameMargin" min="1" max="8" step="0.1" data-unit="mm" />
           </label>
-          <p class="note">Bokstaven blir mellanlagret och namnet läggs i den, så stort det får plats. Färgen på bokstaven väljs under Mellanlager.</p>
+          <p class="note">Namnet läggs i bokstaven, så stort det får plats. Feta fonter ger mest plats.</p>
         </div>
-        <div data-show="layoutMode=name">
-          <div class="seg" data-key="textDirection">
-            <button type="button" value="horizontal">Vågrät text</button>
-            <button type="button" value="vertical">Lodrät (staplade bokstäver)</button>
-          </div>
+
+        <h3>Basens form</h3>
+        <select id="baseShape" class="wide" data-key="baseShape">
+          <option value="contour">Följer texten</option>
+          <option value="rounded">Rundad rektangel</option>
+          <option value="pill">Kapsel, helt runda ändar</option>
+          <option value="wavy">Bagagelapp, vågig kant</option>
+        </select>
+        <label class="field" data-show="baseShape=rounded,wavy">Hörnradie <output></output>
+          <input id="cornerRadius" type="range" data-key="cornerRadius" min="0" max="15" step="0.5" data-unit="mm" />
+        </label>
+        <div data-show="baseShape=wavy">
+          <label class="field">Vågornas höjd <output></output>
+            <input id="waveAmp" type="range" data-key="waveAmp" min="0.4" max="4" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Vågornas längd <output></output>
+            <input id="waveLen" type="range" data-key="waveLen" min="4" max="20" step="0.5" data-unit="mm" />
+          </label>
         </div>
-        <label class="field" data-show="multiline">Storlek på rad 2 och nedåt <output></output>
-          <input type="range" data-key="lineScale" min="0.3" max="1" step="0.05" data-unit="×" />
+        <label class="check"><input id="rimEnabled" type="checkbox" data-key="rimEnabled" /> Upphöjd kant längs ytterkanten</label>
+        <label class="field" data-show="rimEnabled">Kantens bredd <output></output>
+          <input id="rimWidth" type="range" data-key="rimWidth" min="0.8" max="4" step="0.1" data-unit="mm" />
         </label>
 
-        <label class="field" data-show="layoutMode=name">Symbol efter namnet
-          <select data-key="charm">
-            <option value="none">Ingen</option>
+        <div data-show="layoutMode=name">
+          <h3>Symbol efter namnet</h3>
+          <select id="charm" class="wide" data-key="charm">
+            <option value="none">Ingen symbol</option>
             <option value="heart">Hjärta</option>
             <option value="star">Stjärna</option>
             <option value="moon">Måne</option>
@@ -96,255 +176,220 @@
             <option value="bone">Ben</option>
             <option value="leaf">Löv</option>
           </select>
-        </label>
-        <div data-show="showCharm">
-          <div class="layer-head"><span>Symbolens färg</span><span class="swatches" data-color="charmColor"></span></div>
-          <label class="field">Symbolens storlek <output></output>
-            <input type="range" data-key="charmSize" min="0.4" max="1.6" step="0.05" data-unit="× versalhöjd" />
+          <label class="field" data-show="showCharm">Symbolens storlek <output></output>
+            <input id="charmSize" type="range" data-key="charmSize" min="0.4" max="1.6" step="0.05" data-unit="× bokstavshöjd" />
           </label>
         </div>
-
-        <label class="field">Form på basen
-          <select data-key="baseShape">
-            <option value="contour">Följer texten</option>
-            <option value="rounded">Rundad rektangel</option>
-            <option value="pill">Kapsel (helt runda ändar)</option>
-            <option value="wavy">Bagagelapp (vågig kant)</option>
-          </select>
-        </label>
-        <label class="field" data-show="baseShape=rounded,wavy">Hörnradie <output></output>
-          <input type="range" data-key="cornerRadius" min="0" max="15" step="0.5" data-unit="mm" />
-        </label>
-        <div data-show="baseShape=wavy">
-          <label class="field">Vågornas höjd <output></output>
-            <input type="range" data-key="waveAmp" min="0.4" max="4" step="0.1" data-unit="mm" />
-          </label>
-          <label class="field">Vågornas längd <output></output>
-            <input type="range" data-key="waveLen" min="4" max="20" step="0.5" data-unit="mm" />
-          </label>
-        </div>
-        <div data-show="holeChoice">
-          <div class="seg" data-key="loopStyle">
-            <button type="button" value="tab">Ögla utanför</button>
-            <button type="button" value="hole">Hål i brickan</button>
-          </div>
-        </div>
-        <label class="check"><input type="checkbox" data-key="rimEnabled" /> Upphöjd kant längs ytterkanten (i textens färg)</label>
-        <label class="field" data-show="rimEnabled">Kantens bredd <output></output>
-          <input type="range" data-key="rimWidth" min="0.8" max="4" step="0.1" data-unit="mm" />
-        </label>
+        <button type="button" class="next" data-goto="colors">Nästa: Färger och lager</button>
       </section>
 
-      <section>
-        <h2>Font</h2>
-        <div id="fontGrid" class="font-grid"></div>
-        <label class="upload">Ladda upp egen font (TTF, OTF, WOFF)
-          <input id="fontUpload" type="file" accept=".ttf,.otf,.woff" />
-        </label>
-      </section>
-
-      <section>
-        <h2>Storlek</h2>
-        <p class="note" data-show="layoutMode=initial">Med initial styrs storleken av bokstavens höjd under Stil.</p>
-        <div class="seg" data-key="sizeMode" data-show="layoutMode=name">
-          <button type="button" value="cap">Versalhöjd</button>
-          <button type="button" value="width">Total bredd</button>
-        </div>
-        <label class="field" data-show="sizeOnName=cap">Versalhöjd <output></output>
-          <input type="range" data-key="capHeight" min="5" max="60" step="0.5" data-unit="mm" />
-        </label>
-        <label class="field" data-show="sizeOnName=width">Textens bredd <output></output>
-          <input type="range" data-key="width" min="20" max="240" step="1" data-unit="mm" />
-        </label>
-        <label class="field">Teckenavstånd <output></output>
-          <input type="range" data-key="letterSpacing" min="-3" max="6" step="0.1" data-unit="mm" />
-        </label>
-        <label class="field" data-show="multiline">Radavstånd <output></output>
-          <input type="range" data-key="lineSpacing" min="0.8" max="2.2" step="0.05" data-unit="×" />
-        </label>
-        <label class="field">Förtjocka text <output></output>
-          <input type="range" data-key="textThicken" min="0" max="1.5" step="0.05" data-unit="mm" />
-        </label>
-      </section>
-
-      <section>
-        <h2>Lager och färger</h2>
+      <section class="tab" data-tab="colors">
+        <h2>Färger och lager</h2>
+        <p class="lead">Taggen byggs i lager, nerifrån och upp. Varje lager får en egen färg, som blir ett eget filament i slicern.</p>
         <div class="layer">
           <div class="layer-head"><span>Text</span><span class="swatches" data-color="textColor"></span></div>
           <label class="field">Höjd över lagret under <output></output>
-            <input type="range" data-key="textHeight" min="0.4" max="4" step="0.2" data-unit="mm" />
+            <input id="textHeight" type="range" data-key="textHeight" min="0.4" max="4" step="0.2" data-unit="mm" />
           </label>
-          <label class="check" data-show="multiline"><input type="checkbox" data-key="perLineColor" /> Egen färg per rad</label>
+          <label class="check" data-show="multiline"><input id="perLineColor" type="checkbox" data-key="perLineColor" /> Egen färg per rad</label>
           <div id="lineColors" data-show="perLineColor"></div>
+          <p class="note" data-show="rimEnabled">Den upphöjda kanten får textens färg.</p>
+        </div>
+        <div class="layer" data-show="showCharm">
+          <div class="layer-head"><span>Symbol</span><span class="swatches" data-color="charmColor"></span></div>
         </div>
         <div class="layer">
           <div class="layer-head">
-            <label class="check"><input type="checkbox" data-key="midEnabled" /> Mellanlager</label>
+            <label class="check" data-show="layoutMode=name"><input id="midEnabled" type="checkbox" data-key="midEnabled" /> Mellanlager, kontur runt texten</label>
+            <span data-show="layoutMode=initial">Den stora bokstaven</span>
             <span class="swatches" data-color="midColor" data-show="midOrInitial"></span>
           </div>
-          <div data-show="midEnabled">
-            <label class="field">Kant runt texten <output></output>
-              <input type="range" data-key="midOffset" min="0.6" max="6" step="0.1" data-unit="mm" />
+          <div data-show="midOrInitial">
+            <label class="field" data-show="layoutMode=name">Konturens bredd <output></output>
+              <input id="midOffset" type="range" data-key="midOffset" min="0.6" max="6" step="0.1" data-unit="mm" />
             </label>
             <label class="field">Höjd <output></output>
-              <input type="range" data-key="midHeight" min="0.4" max="3" step="0.2" data-unit="mm" />
+              <input id="midHeight" type="range" data-key="midHeight" min="0.4" max="3" step="0.2" data-unit="mm" />
             </label>
           </div>
         </div>
         <div class="layer">
           <div class="layer-head"><span>Bas</span><span class="swatches" data-color="baseColor"></span></div>
           <label class="field">Kant runt texten <output></output>
-            <input type="range" data-key="baseOffset" min="1" max="10" step="0.1" data-unit="mm" />
+            <input id="baseOffset" type="range" data-key="baseOffset" min="1" max="10" step="0.1" data-unit="mm" />
           </label>
           <label class="field">Tjocklek <output></output>
-            <input type="range" data-key="baseHeight" min="1" max="8" step="0.2" data-unit="mm" />
+            <input id="baseHeight" type="range" data-key="baseHeight" min="1" max="8" step="0.2" data-unit="mm" />
           </label>
-          <label class="check"><input type="checkbox" data-key="fillHoles" /> Fyll hål i basen (t.ex. i o och a)</label>
+          <label class="check"><input id="fillHoles" type="checkbox" data-key="fillHoles" /> Fyll hålen i bokstäver som o och a</label>
         </div>
+        <button type="button" class="next" data-goto="hang">Nästa: Upphängning</button>
       </section>
 
-      <section>
-        <h2>Användning</h2>
-        <div class="seg grid2" data-key="glassMode">
-          <button type="button" value="none">Nyckelring / hänge</button>
-          <button type="button" value="hook">Glas: krok</button>
-          <button type="button" value="stand">Glas: på kanten</button>
-          <button type="button" value="clip">Glas: klips</button>
+      <section class="tab" data-tab="hang">
+        <h2>Upphängning</h2>
+        <p class="lead">Hur ska taggen sitta? Öglan, kroken och klipset placeras alltid så att taggen hänger rakt.</p>
+        <div class="usage" data-key="glassMode">
+          <button type="button" value="none"><b>Nyckelring eller hänge</b><span>Ögla eller hål för ring och snöre</span></button>
+          <button type="button" value="hook"><b>Glas med krok</b><span>Separat krok över kanten, taggen hänger utanför</span></button>
+          <button type="button" value="clip"><b>Glas med klips</b><span>Klips i en ficka, taggen ligger mot glaset</span></button>
+          <button type="button" value="stand"><b>Glas, på kanten</b><span>Klämma i taggen, står upprätt på kanten</span></button>
         </div>
 
         <div data-show="glassMode=none">
-          <label class="check"><input type="checkbox" data-key="loopEnabled" /> Ögla</label>
+          <label class="check"><input id="loopEnabled" type="checkbox" data-key="loopEnabled" /> Ögla</label>
         </div>
         <div data-show="loopVisible">
-          <div>
-            <div class="seg seg4" data-key="loopPlacement">
-              <button type="button" value="top">Upptill</button>
-              <button type="button" value="left">Vänster</button>
-              <button type="button" value="right">Höger</button>
-              <button type="button" value="angle">Vinkel</button>
+          <h3 data-show="glassMode=none">Öglan</h3>
+          <h3 data-show="glassMode=hook">Hålet i taggen</h3>
+          <div data-show="holeChoice">
+            <div class="seg" data-key="loopStyle">
+              <button type="button" value="tab">Ögla utanför brickan</button>
+              <button type="button" value="hole">Hål i brickan</button>
             </div>
-            <label class="field" data-show="loopPlacement=angle">Riktning från tyngdpunkten <output></output>
-              <input type="range" data-key="loopAngle" min="-180" max="180" step="1" data-unit="°" />
-            </label>
-            <p class="note">Öglan placeras på linjen genom tyngdpunkten. Upptill hänger texten vågrätt, vänster eller höger ger en lodrät tagg. Det gäller även på glaskroken.</p>
           </div>
-        </div>
-
-        <div data-show="glassMode=hook">
-          <p class="note">En separat klämkrok trycks ner över glaskanten. Benen smalnar av och nyper tag om glaset, och taggen hänger på krokens nedre del med öglan rakt ovanför tyngdpunkten. Kroken skrivs ut liggande så att lagren följer böjen.</p>
-        </div>
-        <div data-show="glassMode=clip">
-          <p class="note">Ett separat klips trycks ner på glaskanten. Det raka benet skjuts in i en ficka i taggens överkant, och taggen ligger platt mot glasets utsida. Fickan sitter rakt ovanför tyngdpunkten. Båda delarna skrivs ut liggande.</p>
-          <label class="field">Klipsets tjocklek <output></output>
-            <input type="range" data-key="clipT" min="1" max="2.5" step="0.1" data-unit="mm" />
+          <div class="seg seg4" data-key="loopPlacement">
+            <button type="button" value="top">Upptill</button>
+            <button type="button" value="left">Vänster</button>
+            <button type="button" value="right">Höger</button>
+            <button type="button" value="angle">Vinkel</button>
+          </div>
+          <label class="field" data-show="loopPlacement=angle">Riktning från tyngdpunkten <output></output>
+            <input id="loopAngle" type="range" data-key="loopAngle" min="-180" max="180" step="1" data-unit="°" />
           </label>
-          <label class="field">Klipsets bredd (höjd på utskriften) <output></output>
-            <input type="range" data-key="clipWidth" min="3" max="14" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Från glaskanten till taggens överkant <output></output>
-            <input type="range" data-key="clipDrop" min="0" max="10" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Hur långt klipset går in i taggen <output></output>
-            <input type="range" data-key="clipInsert" min="4" max="16" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Utvikning på spetsen (gör det lättare att trä på) <output></output>
-            <input type="range" data-key="clipFlare" min="0" max="6" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Utvikningens vinkel från lodrätt <output></output>
-            <input type="range" data-key="clipFlareAngle" min="0" max="45" step="1" data-unit="°" />
-          </label>
-          <label class="field">Spel i fickan <output></output>
-            <input type="range" data-key="clipPlay" min="0.1" max="0.6" step="0.05" data-unit="mm" />
-          </label>
-          <p class="note small">Sitter klipset löst i fickan minskar du spelet, går det inte in ökar du det. Basen behöver vara minst klipsets tjocklek + spelet + 1,2 mm.</p>
-        </div>
-        <div data-show="glassMode=stand">
-          <p class="note">Klämman byggs in i taggen rakt under tyngdpunkten. Den trycks ner på glaskanten, nyper tag och taggen står upprätt som en skylt.</p>
-        </div>
-
-        <div data-show="loopVisible">
+          <p class="note">Upptill hänger taggen vågrätt. Vänster eller höger ger en lodrät tagg.</p>
           <label class="field">Håldiameter <output></output>
-            <input type="range" data-key="holeDiameter" min="2" max="10" step="0.1" data-unit="mm" />
+            <input id="holeDiameter" type="range" data-key="holeDiameter" min="2" max="10" step="0.1" data-unit="mm" />
           </label>
-          <label class="field">Godstjocklek runt hålet <output></output>
-            <input type="range" data-key="loopWall" min="1.2" max="6" step="0.1" data-unit="mm" />
-          </label>
-          <label class="field">Rundning mot taggen <output></output>
-            <input type="range" data-key="loopFillet" min="0" max="8" step="0.5" data-unit="mm" />
-          </label>
+          <details class="more">
+            <summary>Fler inställningar för öglan</summary>
+            <label class="field">Godstjocklek runt hålet <output></output>
+              <input id="loopWall" type="range" data-key="loopWall" min="1.2" max="6" step="0.1" data-unit="mm" />
+            </label>
+            <label class="field">Rundning mot taggen <output></output>
+              <input id="loopFillet" type="range" data-key="loopFillet" min="0" max="8" step="0.5" data-unit="mm" />
+            </label>
+          </details>
         </div>
 
         <div data-show="glassMode=hook,stand,clip">
+          <h3>Glaset</h3>
           <label class="field">Glasets godstjocklek <output></output>
-            <input type="range" data-key="glassThickness" min="1" max="7" step="0.1" data-unit="mm" />
+            <input id="glassThickness" type="range" data-key="glassThickness" min="1" max="7" step="0.1" data-unit="mm" />
           </label>
-          <p class="note small">Vinglas har ofta 1–2 mm, vanliga dricksglas 2–4 mm. Mät med skjutmått strax under kanten.</p>
-          <label class="field">Grepp, hur mycket smalare än glaset klämman är <output></output>
-            <input type="range" data-key="clampGrip" min="0" max="1.6" step="0.05" data-unit="mm" />
+          <p class="note">Vinglas har ofta 1–2 mm, vanliga dricksglas 2–4 mm. Mät strax under kanten.</p>
+          <label class="field">Grepp, hur hårt klämman nyper <output></output>
+            <input id="clampGrip" type="range" data-key="clampGrip" min="0" max="1.6" step="0.05" data-unit="mm" />
           </label>
-          <label class="field">Klämmans djup <output></output>
-            <input type="range" data-key="clampDepth" min="4" max="18" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Klämmans tjocklek (styvare klämma) <output></output>
-            <input type="range" data-key="clampT" min="1" max="3.2" step="0.1" data-unit="mm" />
-          </label>
+          <p class="note">Sitter den löst: öka greppet. Är den svår att få på eller spricker: minska.</p>
+          <details class="more">
+            <summary>Fler inställningar för klämman</summary>
+            <label class="field">Klämmans djup under kanten <output></output>
+              <input id="clampDepth" type="range" data-key="clampDepth" min="4" max="18" step="0.5" data-unit="mm" />
+            </label>
+            <label class="field">Klämmans tjocklek, styvare klämma <output></output>
+              <input id="clampT" type="range" data-key="clampT" min="1" max="3.2" step="0.1" data-unit="mm" />
+            </label>
+          </details>
         </div>
+
         <div data-show="glassMode=hook">
-          <label class="field">Bredd på kroken där taggen hänger <output></output>
-            <input type="range" data-key="hookLoopWidth" min="3" max="20" step="0.5" data-unit="mm" />
+          <h3>Kroken</h3>
+          <label class="field">Bredd där taggen hänger <output></output>
+            <input id="hookLoopWidth" type="range" data-key="hookLoopWidth" min="3" max="20" step="0.5" data-unit="mm" />
           </label>
-          <label class="field">Krokens tjocklek där taggen hänger <output></output>
-            <input type="range" data-key="hookT" min="1" max="4" step="0.1" data-unit="mm" />
+          <label class="field">Tjocklek <output></output>
+            <input id="hookT" type="range" data-key="hookT" min="1" max="4" step="0.1" data-unit="mm" />
           </label>
-          <label class="field">Krokens bredd (höjd på utskriften) <output></output>
-            <input type="range" data-key="hookWidth" min="1.5" max="8" step="0.5" data-unit="mm" />
+          <label class="field">Bredd, höjd på utskriften <output></output>
+            <input id="hookWidth" type="range" data-key="hookWidth" min="1.5" max="8" step="0.5" data-unit="mm" />
           </label>
-          <p class="note small">Klämman behåller sin egen tjocklek. Övergången till krokens tjocklek sker mjukt i början av böjen. Öglan måste vara minst 0,6 mm bredare än basen. Under 2 mm tjocklek eller bredd blir kroken klen i PLA, så prova med PETG eller fler väggar.</p>
-          <label class="field">Spetsens höjd innan den böjer inåt <output></output>
-            <input type="range" data-key="hookTip" min="1" max="14" step="0.5" data-unit="mm" />
-          </label>
-          <label class="field">Öppning för att trä på taggen <output></output>
-            <input type="range" data-key="hookGap" min="2" max="8" step="0.1" data-unit="mm" />
-          </label>
+          <details class="more">
+            <summary>Fler inställningar för kroken</summary>
+            <label class="field">Spetsens höjd innan den böjer inåt <output></output>
+              <input id="hookTip" type="range" data-key="hookTip" min="1" max="14" step="0.5" data-unit="mm" />
+            </label>
+            <label class="field">Öppning för att trä på taggen <output></output>
+              <input id="hookGap" type="range" data-key="hookGap" min="2" max="8" step="0.1" data-unit="mm" />
+            </label>
+            <p class="note">Under 2 mm tjocklek eller bredd blir kroken klen i PLA. Prova då PETG eller fler väggar.</p>
+          </details>
         </div>
+
+        <div data-show="glassMode=clip">
+          <h3>Klipset</h3>
+          <label class="field">Tjocklek <output></output>
+            <input id="clipT" type="range" data-key="clipT" min="1" max="2.5" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Bredd, höjd på utskriften <output></output>
+            <input id="clipWidth" type="range" data-key="clipWidth" min="3" max="14" step="0.5" data-unit="mm" />
+          </label>
+          <label class="field">Från glaskanten till taggens överkant <output></output>
+            <input id="clipDrop" type="range" data-key="clipDrop" min="0" max="10" step="0.5" data-unit="mm" />
+          </label>
+          <details class="more">
+            <summary>Fler inställningar för klipset</summary>
+            <label class="field">Hur långt klipset går in i taggen <output></output>
+              <input id="clipInsert" type="range" data-key="clipInsert" min="4" max="16" step="0.5" data-unit="mm" />
+            </label>
+            <label class="field">Utvikning på spetsen <output></output>
+              <input id="clipFlare" type="range" data-key="clipFlare" min="0" max="6" step="0.5" data-unit="mm" />
+            </label>
+            <label class="field">Utvikningens vinkel från lodrätt <output></output>
+              <input id="clipFlareAngle" type="range" data-key="clipFlareAngle" min="0" max="45" step="1" data-unit="°" />
+            </label>
+            <label class="field">Spel i fickan <output></output>
+              <input id="clipPlay" type="range" data-key="clipPlay" min="0.1" max="0.6" step="0.05" data-unit="mm" />
+            </label>
+            <p class="note">Sitter klipset löst i fickan: minska spelet. Går det inte in: öka. Basen behöver vara minst klipsets tjocklek + spelet + 1,2 mm.</p>
+          </details>
+        </div>
+        <button type="button" class="next" data-goto="export">Nästa: Exportera</button>
       </section>
 
-      <section>
+      <section class="tab" data-tab="export">
         <h2>Exportera</h2>
-        <label class="field">Skrivare (storlek på byggplattan)
-          <select data-key="printerPlate">
+        <p class="lead">Ladda ner taggen som 3MF för en slicer med flera färger, eller skapa taggar för många namn på en gång.</p>
+        <label class="field">Skrivare, storlek på byggplattan
+          <select id="printerPlate" data-key="printerPlate">
             <option value="a1mini">Bambu A1 mini (180 × 180)</option>
             <option value="bbl256">Bambu A1, P1, X1 (256 × 256)</option>
             <option value="h2d">Bambu H2D (350 × 320)</option>
           </select>
         </label>
-        <p class="note small">Krokar och klips kommer i en egen 3MF-fil, så att de kan skrivas ut på en egen platta. I Bambu Studio och OrcaSlicer: öppna taggens fil, lägg till en platta med +, markera den och importera krokens fil (Ctrl+I). Blir det fler än vad som ryms på en platta delas filerna upp.</p>
         <div class="buttons">
-          <button type="button" class="primary" id="dl3mf">Ladda ner 3MF (flerfärg)</button>
+          <button type="button" class="primary" id="dl3mfPanel">Ladda ner 3MF</button>
           <button type="button" id="dlStl">STL per färg (zip)</button>
         </div>
-        <details class="batch">
-          <summary>Många namn på en gång</summary>
-          <p class="note small">Ett namn per rad. Använd | för radbrytning inom ett namn, till exempel <code>Lisa|Postman</code>.</p>
-          <textarea id="batchNames" rows="5" placeholder="Ava&#10;Theo&#10;Nora"></textarea>
-          <label class="check" data-show="sizeMode=width"><input type="checkbox" id="batchSameSize" checked /> Samma bokstavshöjd på alla (det längsta namnet får den valda bredden)</label>
-          <button type="button" id="dlBatch">Skapa alla (zip med 3MF)</button>
-        </details>
-        <button type="button" class="link" id="reset">Återställ alla inställningar</button>
-      </section>
+        <p class="note">Krokar och klips kommer i en egen 3MF-fil. I Bambu Studio och OrcaSlicer: öppna taggens fil, lägg till en platta med +, markera den och importera krokens fil med Ctrl+I.</p>
 
-      <footer class="credits">Fonter: Google Fonts (SIL OFL / Apache 2.0).</footer>
+        <h3>Många namn på en gång</h3>
+        <p class="note">Ett namn per rad, med samma inställningar som taggen ovanför. Skriv | för en radbrytning inom ett namn, till exempel <code>Lisa|Postman</code>.</p>
+        <textarea id="batchNames" rows="6" placeholder="Ava&#10;Theo&#10;Nora"></textarea>
+        <label class="check" data-show="sizeMode=width"><input type="checkbox" id="batchSameSize" checked /> Samma bokstavshöjd på alla, det längsta namnet får den valda bredden</label>
+        <button type="button" id="dlBatch">Skapa alla (zip med 3MF)</button>
+
+        <button type="button" class="link" id="reset">Återställ alla inställningar</button>
+        <p class="credits">Fonter: Google Fonts (SIL OFL / Apache 2.0).</p>
+      </section>
     </aside>
 
     <main class="stage">
       <div id="viewer" class="viewer"></div>
-      <div class="toolbar">
-        <div class="seg" id="viewMode">
-          <button type="button" value="print">Utskrift</button>
-          <button type="button" value="hang">Hänger</button>
-          <button type="button" value="glass">På glas</button>
+      <div class="topbar">
+        <div class="tools">
+          <button type="button" id="undo" class="ghost" title="Ångra (Ctrl+Z)">Ångra</button>
+          <button type="button" id="redo" class="ghost" title="Gör om (Ctrl+Y)">Gör om</button>
         </div>
-        <button type="button" id="fit" class="ghost">Centrera vy</button>
+        <div class="toolbar">
+          <div class="seg" id="viewMode">
+            <button type="button" value="print">Utskrift</button>
+            <button type="button" value="hang">Hänger</button>
+            <button type="button" value="glass">På glas</button>
+          </div>
+          <button type="button" id="fit" class="ghost">Centrera vy</button>
+        </div>
+        <button type="button" class="primary" id="dl3mf">Ladda ner 3MF</button>
       </div>
       <div class="info" id="info"></div>
       <div class="busy" id="busy">Räknar…</div>
