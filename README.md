@@ -5,6 +5,7 @@ Webbapp som skapar 3D-utskrivbara namnbrickor i flera färger. Allt körs i webb
 ## Funktioner
 
 - **Text**: en eller flera rader, ♥ och ★ som symboler, å/ä/ö, justering, teckenavstånd och radavstånd.
+- **Stilar**: färdiga stilmallar som bara ändrar formen (texten och fonten behålls): *Skrivstil med kontur* (mellanlagret som mörk kontur), *Lodrät* (staplade bokstäver), *Bricka* (kapselform med hål i brickan), *Bricka med kant* (rundad rektangel med upphöjd kant i textens färg), *Bagagelapp* (vågig kant, mindre andra rad), *Initial* (namnet lagt i en stor första bokstav, så stort det får plats och i den vinkel som ger mest plats) och *Med symbol* (hjärta, stjärna, måne, tass, ben eller löv efter namnet, i egen färg). Alla delar går också att ställa in var för sig.
 - **Fonter**: 15 fonter (skrivstil, feta och lekfulla) som är inbakade i själva appen, så att inget behöver hämtas från nätet eller som separata filer. Varje font ligger i en egen del av paketet och laddas först när den behövs. Det går också att ladda upp en egen TTF/OTF/WOFF.
 - **Storlek**: anges som versalhöjd i mm eller som textens totala bredd.
 - **Lager**: bas med kant runt texten, valfritt mellanlager och text överst. Varje lager har egen färg och höjd, och texten kan få en färg per rad.
@@ -60,6 +61,8 @@ En utskrift har inte helt jämn densitet (väggar och topplager är solida, insi
 | `src/geom/text.js` | Text till polygoner med opentype.js, symboler och radlayout |
 | `src/export/layout.js` | Packning och centrering på byggplattan |
 | `src/geom/tag.js` | Lager, öglans placering, glaskrok och slits |
+| `src/geom/styles.js` | Brickformer, upphöjd kant och initialen med namnet i |
+| `src/geom/charms.js` | Symbolerna efter namnet |
 | `src/geom/mesh.js` | Extrudering till vattentäta trianglar |
 | `src/export/export.js` | 3MF och STL |
 | `src/viewer.js` | three.js-vy: utskrift, hänger och på glas |

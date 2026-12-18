@@ -5,6 +5,8 @@ import {
   circle, rect, bar, stroke, strokeVar, rayFarthest, distToPaths,
 } from './clip.js';
 import { layoutText } from './text.js';
+import { charmPaths } from './charms.js';
+import { plateShape, rimPaths, fitInside } from './styles.js';
 
 export const PLA_DENSITY = 1.24; // g/cm³
 
@@ -50,6 +52,22 @@ export const DEFAULTS = {
   clipPlay: 0.3, // play in the pocket around the clip
   clipFlare: 3, // length of the lead-in at the end of the inner leg
   clipFlareAngle: 20, // its angle from vertical, away from the outer leg
+  // Styles
+  layoutMode: 'name', // 'name' | 'initial' (the name laid inside a big first letter)
+  initialHeight: 55, // height of the big letter
+  nameMargin: 2.5, // room between the name and the letter's edge
+  textDirection: 'horizontal', // 'horizontal' | 'vertical' (letters stacked)
+  lineScale: 1, // size of line 2 and on, relative to line 1
+  charm: 'none', // symbol after the name: none | heart | star | moon | paw | bone | leaf
+  charmSize: 0.8, // relative to the cap height
+  charmColor: '#f06292',
+  baseShape: 'contour', // 'contour' | 'rounded' | 'pill' | 'wavy'
+  cornerRadius: 4,
+  waveAmp: 1.2,
+  waveLen: 9,
+  loopStyle: 'tab', // 'tab' (outside the outline) | 'hole' (inside the plate)
+  rimEnabled: false,
+  rimWidth: 1.5,
   printerPlate: 'bbl256', // build plate size for placing the 3MF's plates (export only)
   hookLoopWidth: 9, // inner width of the J loop the tag hangs in
   hookTip: 5, // straight rise of the J before the tip curls inward
@@ -107,6 +125,15 @@ export function placeLoop(B, U, com, dirDeg, r, wall, fillet = 0) {
     solid = union(solid, added);
   }
   return { p, r, R, tab, solid, hole: circle(p.x, p.y, r), u };
+}
+
+/** A hole inside the plate: on the line from the centre of mass, a wall's width in from the edge. */
+export function placeHole(B, com, dirDeg, r, wall) {
+  const a = (dirDeg * Math.PI) / 180;
+  const u = { x: Math.cos(a), y: Math.sin(a) };
+  const t = rayFarthest(B, com, u) - wall - r;
+  const p = { x: com.x + t * u.x, y: com.y + t * u.y };
+  return { p, r, R: r + wall, tab: [], solid: B, hole: circle(p.x, p.y, r), u };
 }
 
 /**
@@ -338,38 +365,90 @@ export function buildTag(font, input) {
   const lines = String(S.text || '').replace(/\|/g, '\n').split('\n');
   if (!lines.join('').trim()) return { empty: true, parts: [], warnings: ['Skriv en text.'] };
 
-  const layoutOpts = { lines, letterSpacing: S.letterSpacing, lineSpacing: S.lineSpacing, align: S.align };
+  const vertical = S.textDirection === 'vertical' && S.layoutMode !== 'initial';
+  const layoutOpts = { lines, letterSpacing: S.letterSpacing, lineSpacing: S.lineSpacing, align: S.align, lineScale: S.lineScale, vertical };
+  const plate = S.baseShape && S.baseShape !== 'contour';
   let capHeight = S.capHeight;
   let lay;
-  if (S.sizeMode === 'width') {
-    // Scale to the requested total ink width (two passes since letter spacing is absolute).
-    capHeight = 10;
-    for (let i = 0; i < 3; i++) {
-      lay = layoutText(font, { ...layoutOpts, capHeight });
-      const w = bounds(lay.all).w;
-      if (w <= 0) break;
-      capHeight *= S.width / w;
+  let T, lineT;
+  let L = null; // the big letter in initial mode
+  if (S.layoutMode === 'initial') {
+    const first = [...lines.join('').trim()][0].toLocaleUpperCase('sv-SE');
+    L = layoutText(font, { lines: [first], letterSpacing: 0, lineSpacing: 1, align: 'center', capHeight: S.initialHeight }).all;
+    if (S.textThicken) L = offset(L, S.textThicken);
+    const N = layoutText(font, { ...layoutOpts, lineScale: S.lineScale, vertical: false, capHeight: 10 }).all;
+    if (!L.length || !N.length) return { empty: true, parts: [], warnings: ['Fonten saknar tecknen i texten.'] };
+    const fit = fitInside(L, N, S.nameMargin);
+    if (!fit) return { empty: true, parts: [], warnings: ['Namnet får inte plats i bokstaven. Minska marginalen eller välj en bredare font.'] };
+    T = fit.paths;
+    lineT = [T];
+    capHeight = 10 * fit.scale;
+    if (capHeight < 4) warnings.push(`Namnet blir litet i bokstaven (versalhöjd ${capHeight.toFixed(1).replace('.', ',')} mm). Gör bokstaven större eller välj en font med bredare bokstäver.`);
+  } else {
+    if (S.sizeMode === 'width') {
+      // Scale to the requested total ink width (or height, for stacked letters); a few passes
+      // since letter spacing is absolute.
+      capHeight = 10;
+      for (let i = 0; i < 3; i++) {
+        lay = layoutText(font, { ...layoutOpts, capHeight });
+        const b = bounds(lay.all);
+        const w = vertical ? b.h : b.w;
+        if (w <= 0) break;
+        capHeight *= S.width / w;
+      }
     }
-  }
-  lay = layoutText(font, { ...layoutOpts, capHeight });
-
-  let T = lay.all;
-  let lineT = lay.lines;
-  if (S.textThicken) {
-    T = offset(T, S.textThicken);
-    lineT = lineT.map((l) => offset(l, S.textThicken));
+    lay = layoutText(font, { ...layoutOpts, capHeight });
+    T = lay.all;
+    lineT = lay.lines;
+    if (S.textThicken) {
+      T = offset(T, S.textThicken);
+      lineT = lineT.map((l) => offset(l, S.textThicken));
+    }
   }
   if (!T.length) return { empty: true, parts: [], warnings: ['Fonten saknar tecknen i texten.'] };
 
-  let B = offset(T, S.baseOffset);
-  if (S.fillHoles) B = fillHoles(B);
+  // A symbol at the top right of the text, in its own colour.
+  let C = null;
+  if (S.charm && S.charm !== 'none' && S.layoutMode !== 'initial') {
+    const h = S.charmSize * capHeight;
+    const tb = bounds(T);
+    const raw = charmPaths(S.charm, h);
+    const cb = bounds(raw);
+    C = translate(raw, tb.maxX + 0.08 * capHeight - cb.minX, tb.maxY - cb.maxY);
+    T = diff(T, C);
+    lineT = lineT.map((l) => diff(l, C));
+  }
+  let U0 = C ? union(T, C) : T; // everything on top
+  const shapeOf = L ? union(L, U0) : U0;
+
+  // Room for a hole inside the plate, on the side the loop goes.
+  const holeStyle = plate && S.loopStyle === 'hole' && (S.glassMode === 'hook' || (S.glassMode === 'none' && S.loopEnabled));
+  let holeR = S.holeDiameter / 2;
+  if (S.glassMode === 'hook') holeR = Math.max(holeR, (Math.hypot(S.hookT, S.hookWidth) + 0.6 + sagitta(hookCurveRadius(S, S.baseHeight).b, S.baseHeight)) / 2);
+  let extra = {};
+  if (holeStyle) {
+    const a = (loopDirectionDeg(S) * Math.PI) / 180;
+    const E = 2 * holeR + S.loopWall;
+    const ux = Math.cos(a), uy = Math.sin(a);
+    extra = { right: Math.max(0, ux) * E, left: Math.max(0, -ux) * E, top: Math.max(0, uy) * E, bottom: Math.max(0, -uy) * E };
+  }
+
+  let B;
+  if (plate) B = plateShape(shapeOf, S, extra);
+  else {
+    B = offset(shapeOf, S.baseOffset);
+    if (S.fillHoles) B = fillHoles(B);
+  }
   B = dropSmall(B, 0.5);
   let M = null;
-  if (S.midEnabled) {
-    M = offset(T, Math.min(S.midOffset, S.baseOffset - 0.4));
+  if (L) {
+    M = S.fillHoles ? fillHoles(L) : L; // the letter is the middle layer
+  } else if (S.midEnabled) {
+    M = offset(U0, plate ? S.midOffset : Math.min(S.midOffset, S.baseOffset - 0.4));
     if (S.fillHoles) M = fillHoles(M);
     M = dropSmall(M, 0.3);
   }
+  if (S.rimEnabled && S.baseOffset < S.rimWidth + 0.8) warnings.push(`Kanten ligger nära texten. Gör "Kant runt texten" på basen minst ${(S.rimWidth + 0.8).toFixed(1).replace('.', ',')} mm.`);
 
   // Centre on the base outline.
   const b0 = bounds(B);
@@ -378,6 +457,8 @@ export function buildTag(font, input) {
   T = translate(T, cx0, cy0);
   lineT = lineT.map((l) => translate(l, cx0, cy0));
   if (M) M = translate(M, cx0, cy0);
+  if (C) C = translate(C, cx0, cy0);
+  U0 = translate(U0, cx0, cy0);
 
   const zb = S.baseHeight;
   const zm = zb + (M ? S.midHeight : 0);
@@ -398,6 +479,14 @@ export function buildTag(font, input) {
     }
     return [{ name: 'Text', role: 'text', color: S.textColor, paths: T, z0: zm, z1: zt }];
   };
+  const charmPart = () => (C ? [{ name: 'Symbol', role: 'text', color: S.charmColor, paths: C, z0: zm, z1: zt }] : []);
+  const rimPart = (base) => {
+    if (!S.rimEnabled) return [];
+    let rim = rimPaths(base, S.rimWidth);
+    if (M) rim = diff(rim, M);
+    rim = diff(rim, U0);
+    return rim.length ? [{ name: 'Kant', role: 'rim', color: S.textColor, paths: rim, z0: zb, z1: zt }] : [];
+  };
 
   let pocket = null; // { paths, z0, z1 } for glassMode 'clip'
   const assemble = (base) => {
@@ -409,7 +498,7 @@ export function buildTag(font, input) {
         ]
       : [{ name: 'Bas', role: 'base', color: S.baseColor, paths: base, z0: 0, z1: zb }];
     if (M) parts.push({ name: 'Mellanlager', role: 'mid', color: S.midColor, paths: M, z0: zb, z1: zm });
-    parts.push(...textParts());
+    parts.push(...textParts(), ...charmPart(), ...rimPart(base));
     return parts;
   };
 
@@ -491,12 +580,13 @@ export function buildTag(font, input) {
       }
     }
     const dir = loopDirectionDeg(S);
-    const U = M ? union(T, M) : T;
+    const U = M ? union(U0, M) : U0;
     // The rounding is not symmetric around the loop, so it moves the centre of mass a little.
     // Place the loop again from the new centre of mass until it sits exactly on the line.
     let c = com0;
+    if (holeStyle) r = Math.max(r, holeR);
     for (let i = 0; i < 5; i++) {
-      loop = placeLoop(B, U, c, dir, r, S.loopWall, S.loopFillet);
+      loop = holeStyle ? placeHole(B, c, dir, r, S.loopWall) : placeLoop(B, U, c, dir, r, S.loopWall, S.loopFillet);
       base = diff(loop.solid, loop.hole);
       const parts = assemble(base);
       for (const p of parts) if (p.role !== 'base') p.paths = diff(p.paths, loop.hole);

@@ -218,3 +218,67 @@ describe('glass hook with the loop on a short side', () => {
     expect(r.hook).toBeTruthy();
   });
 });
+
+describe('styles', () => {
+  const near = (a, b, tol) => Math.abs(a - b) < tol;
+  it('adds a symbol in its own colour without overlapping the text', async () => {
+    const { intersect, areaCentroid } = await import('../src/geom/clip.js');
+    for (const charm of ['heart', 'star', 'moon', 'paw', 'bone', 'leaf']) {
+      const r = buildTag(script, { text: 'Arlo', charm });
+      const sym = r.parts.find((p) => p.name === 'Symbol');
+      const text = r.parts.find((p) => p.name === 'Text');
+      expect(sym, charm).toBeTruthy();
+      expect(Math.abs(areaCentroid(sym.paths).area), charm).toBeGreaterThan(5);
+      expect(intersect(sym.paths, text.paths).length).toBe(0);
+      expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
+    }
+  });
+  it('stacks letters for vertical text and scales the height in width mode', () => {
+    const r = buildTag(bold, { text: 'Callie', textDirection: 'vertical', sizeMode: 'width', width: 70, loopEnabled: false });
+    const t = r.parts.find((p) => p.role === 'text');
+    const { bounds } = r;
+    expect(bounds.h).toBeGreaterThan(bounds.w * 3);
+    let minY = Infinity, maxY = -Infinity;
+    for (const p of t.paths) for (const q of p) { minY = Math.min(minY, q.Y); maxY = Math.max(maxY, q.Y); }
+    expect(near((maxY - minY) / 1000, 70, 0.5)).toBe(true);
+  });
+  it('makes a pill with the hole inside the plate, straight above the centre of mass', async () => {
+    const { pointInside } = await import('../src/geom/clip.js');
+    const r = buildTag(script, { text: 'Maya', baseShape: 'pill', loopStyle: 'hole' });
+    const base = r.parts.find((p) => p.role === 'base');
+    expect(Math.abs(r.loop.x - r.com.x)).toBeLessThan(0.05);
+    expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
+    // The hole is inside the plate's outline: the top edge is above it.
+    expect(r.bounds.maxY).toBeGreaterThan(r.loop.y + r.loop.r + 1);
+    expect(pointInside(base.paths, { x: r.loop.x, y: r.loop.y })).toBe(false);
+    // A pill's ends are half circles: its height equals the corner diameter.
+    expect(r.bounds.w).toBeGreaterThan(r.bounds.h);
+  });
+  it('adds a raised rim that keeps clear of the text', async () => {
+    const { intersect } = await import('../src/geom/clip.js');
+    const r = buildTag(script, { text: 'Mirko', baseShape: 'rounded', rimEnabled: true, baseOffset: 4 });
+    const rim = r.parts.find((p) => p.role === 'rim');
+    const text = r.parts.find((p) => p.role === 'text');
+    expect(rim).toBeTruthy();
+    expect(rim.z1).toBe(r.height);
+    expect(intersect(rim.paths, text.paths).length).toBe(0);
+  });
+  it('makes line 2 smaller with lineScale', () => {
+    const one = buildTag(bold, { text: 'Xian', loopEnabled: false });
+    const two = buildTag(bold, { text: 'Xian\nXian', lineScale: 0.5, loopEnabled: false });
+    expect(two.bounds.w).toBeLessThan(one.bounds.w + 0.5);
+    expect(two.bounds.h).toBeLessThan(one.bounds.h * 1.9);
+  });
+  it('lays the name inside a big initial', async () => {
+    const { diff, areaCentroid, offset } = await import('../src/geom/clip.js');
+    const r = buildTag(bold, { text: 'Emma', layoutMode: 'initial', initialHeight: 55, nameMargin: 2.5 });
+    const letter = r.parts.find((p) => p.role === 'mid');
+    const name = r.parts.find((p) => p.role === 'text');
+    expect(letter && name).toBeTruthy();
+    // The name lies within the letter, the margin a little relaxed for the sampled fit.
+    const outside = diff(name.paths, offset(letter.paths, -1.5));
+    expect(Math.abs(areaCentroid(outside).area)).toBeLessThan(0.5);
+    expect(r.capHeight).toBeGreaterThan(5);
+    expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
+  });
+});

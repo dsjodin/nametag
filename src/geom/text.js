@@ -82,58 +82,86 @@ function starPaths(x0, h) {
 
 /**
  * Lay out one or more lines of text.
- * opts: { lines: string[], capHeight (mm), letterSpacing (mm), lineSpacing (× cap height), align }
- * Returns { lines: [paths], all: paths }
+ * opts: { lines: string[], capHeight (mm), letterSpacing (mm), lineSpacing (× cap height), align,
+ *         lineScale (size of lines after the first, × capHeight), vertical (stack the letters) }
+ * Returns { lines: [paths], all: paths }. With vertical, each line becomes a column of letters
+ * stacked top to bottom, each letter centred, and the columns stand side by side.
  */
 export function layoutText(font, opts) {
-  const { capHeight, letterSpacing = 0, lineSpacing = 1.35, align = 'center' } = opts;
+  const { capHeight, letterSpacing = 0, lineSpacing = 1.35, align = 'center', lineScale = 1, vertical = false } = opts;
   const lines = opts.lines.map((l) => l.replace(/\s+$/, '')).filter((l, i, arr) => l.length || i < arr.length - 1);
-  const s = capHeight / capHeightUnits(font); // mm per font unit
-  const fontSize = font.unitsPerEm * s;
   const out = [];
+  let baseY = 0;
+  let colX = 0;
+  let prevCh = capHeight;
   lines.forEach((line, li) => {
-    const baseY = -li * lineSpacing * capHeight;
-    const glyphPaths = [];
-    let x = 0;
-    let prev = null;
+    const ch = capHeight * (li ? lineScale : 1);
+    const s = ch / capHeightUnits(font); // mm per font unit
+    const fontSize = font.unitsPerEm * s;
+    // The gap has to hold the line above's descenders and this line's capitals, so a smaller
+    // line does not move up into the one above.
+    if (li && !vertical) baseY -= lineSpacing * (0.4 * prevCh + 0.6 * ch);
+    prevCh = ch;
     // Split into runs of normal text and symbols we draw ourselves.
     const runs = [];
     let buf = '';
-    for (const ch of line) {
-      if (HEART_CHARS.has(ch) || STAR_CHARS.has(ch)) {
+    for (const c of line) {
+      if (HEART_CHARS.has(c) || STAR_CHARS.has(c)) {
         if (buf) runs.push(buf);
-        runs.push({ sym: HEART_CHARS.has(ch) ? 'heart' : 'star' });
+        runs.push({ sym: HEART_CHARS.has(c) ? 'heart' : 'star' });
         buf = '';
-      } else buf += ch;
+      } else buf += c;
     }
     if (buf) runs.push(buf);
+    // One entry per character: its ink at the origin, and how far it advances.
+    const items = [];
+    let prev = null;
     for (const run of runs) {
       if (typeof run === 'object') {
-        const gap = capHeight * 0.12;
-        x += gap;
-        const h = capHeight * 1.05;
-        const p = run.sym === 'heart' ? heartPaths(x, h) : starPaths(x, h);
-        glyphPaths.push(...translate(p, 0, baseY));
-        x += (run.sym === 'heart' ? h * 32 / 29 : h / 0.95) + gap + letterSpacing;
+        const h = ch * 1.05;
+        items.push({ paths: run.sym === 'heart' ? heartPaths(0, h) : starPaths(0, h), adv: (run.sym === 'heart' ? (h * 32) / 29 : h / 0.95), pad: ch * 0.12 });
         prev = null;
         continue;
       }
-      const glyphs = font.stringToGlyphs(run);
-      for (const g of glyphs) {
-        if (prev) x += font.getKerningValue(prev, g) * s;
-        const path = g.getPath(x, 0, fontSize);
-        const rings = flattenCommands(path.commands);
-        if (rings.length) {
-          // Normalise each glyph on its own so contour direction never cancels overlapping glyphs.
-          const gp = union(rings.map(pathFromMm));
-          glyphPaths.push(...translate(gp, 0, baseY));
-        }
-        x += (g.advanceWidth || 0) * s + letterSpacing;
+      for (const g of font.stringToGlyphs(run)) {
+        const kern = prev ? font.getKerningValue(prev, g) * s : 0;
+        const rings = flattenCommands(g.getPath(0, 0, fontSize).commands);
+        // Normalise each glyph on its own so contour direction never cancels overlapping glyphs.
+        items.push({ paths: rings.length ? union(rings.map(pathFromMm)) : [], adv: (g.advanceWidth || 0) * s, kern, pad: 0 });
         prev = g;
       }
     }
+    const glyphPaths = [];
+    if (!vertical) {
+      let x = 0;
+      for (const it of items) {
+        x += (it.kern || 0) + it.pad;
+        if (it.paths.length) glyphPaths.push(...translate(it.paths, x, baseY));
+        x += it.adv + it.pad + letterSpacing;
+      }
+    } else {
+      // Stack the letters: each one centred on the column, a fixed gap between their ink.
+      let y = 0;
+      let w = 0;
+      const gap = ch * 0.12 + letterSpacing;
+      for (const it of items) {
+        if (!it.paths.length) { y -= ch * 0.5; continue; } // a space
+        const b = bounds(it.paths);
+        glyphPaths.push(...translate(it.paths, -(b.minX + b.maxX) / 2, y - b.maxY));
+        y -= b.h + gap;
+        w = Math.max(w, b.w);
+      }
+      const col = union(glyphPaths);
+      if (col.length) {
+        const b = bounds(col);
+        out.push(translate(col, colX - b.minX, 0));
+        colX += b.w + lineSpacing * ch * 0.35;
+      } else out.push([]);
+      return;
+    }
     out.push(union(glyphPaths));
   });
+  if (vertical) return { lines: out, all: union(out.flat()) };
   // Horizontal alignment per line based on actual ink bounds.
   const aligned = out.map((p) => {
     if (!p.length) return p;
@@ -143,4 +171,3 @@ export function layoutText(font, opts) {
   });
   return { lines: aligned, all: union(aligned.flat()) };
 }
-

@@ -50,6 +50,92 @@
       </section>
 
       <section>
+        <h2>Stil</h2>
+        <div class="presets" id="presets">
+          <button type="button" class="chip" data-preset="standard">Standard</button>
+          <button type="button" class="chip" data-preset="outline">Skrivstil med kontur</button>
+          <button type="button" class="chip" data-preset="vertical">Lodrät</button>
+          <button type="button" class="chip" data-preset="pill">Bricka</button>
+          <button type="button" class="chip" data-preset="rim">Bricka med kant</button>
+          <button type="button" class="chip" data-preset="luggage">Bagagelapp</button>
+          <button type="button" class="chip" data-preset="initial">Initial</button>
+          <button type="button" class="chip" data-preset="charm">Med symbol</button>
+        </div>
+        <p class="note">En stil ändrar bara formen (och färgerna där stilen kräver det). Texten och fonten behålls.</p>
+
+        <div class="seg" data-key="layoutMode">
+          <button type="button" value="name">Namn</button>
+          <button type="button" value="initial">Namnet i en stor initial</button>
+        </div>
+        <div data-show="layoutMode=initial">
+          <label class="field">Bokstavens höjd <output></output>
+            <input type="range" data-key="initialHeight" min="30" max="120" step="1" data-unit="mm" />
+          </label>
+          <label class="field">Marginal runt namnet <output></output>
+            <input type="range" data-key="nameMargin" min="1" max="8" step="0.1" data-unit="mm" />
+          </label>
+          <p class="note">Bokstaven blir mellanlagret och namnet läggs i den, så stort det får plats. Färgen på bokstaven väljs under Mellanlager.</p>
+        </div>
+        <div data-show="layoutMode=name">
+          <div class="seg" data-key="textDirection">
+            <button type="button" value="horizontal">Vågrät text</button>
+            <button type="button" value="vertical">Lodrät (staplade bokstäver)</button>
+          </div>
+        </div>
+        <label class="field" data-show="multiline">Storlek på rad 2 och nedåt <output></output>
+          <input type="range" data-key="lineScale" min="0.3" max="1" step="0.05" data-unit="×" />
+        </label>
+
+        <label class="field" data-show="layoutMode=name">Symbol efter namnet
+          <select data-key="charm">
+            <option value="none">Ingen</option>
+            <option value="heart">Hjärta</option>
+            <option value="star">Stjärna</option>
+            <option value="moon">Måne</option>
+            <option value="paw">Tass</option>
+            <option value="bone">Ben</option>
+            <option value="leaf">Löv</option>
+          </select>
+        </label>
+        <div data-show="showCharm">
+          <div class="layer-head"><span>Symbolens färg</span><span class="swatches" data-color="charmColor"></span></div>
+          <label class="field">Symbolens storlek <output></output>
+            <input type="range" data-key="charmSize" min="0.4" max="1.6" step="0.05" data-unit="× versalhöjd" />
+          </label>
+        </div>
+
+        <label class="field">Form på basen
+          <select data-key="baseShape">
+            <option value="contour">Följer texten</option>
+            <option value="rounded">Rundad rektangel</option>
+            <option value="pill">Kapsel (helt runda ändar)</option>
+            <option value="wavy">Bagagelapp (vågig kant)</option>
+          </select>
+        </label>
+        <label class="field" data-show="baseShape=rounded,wavy">Hörnradie <output></output>
+          <input type="range" data-key="cornerRadius" min="0" max="15" step="0.5" data-unit="mm" />
+        </label>
+        <div data-show="baseShape=wavy">
+          <label class="field">Vågornas höjd <output></output>
+            <input type="range" data-key="waveAmp" min="0.4" max="4" step="0.1" data-unit="mm" />
+          </label>
+          <label class="field">Vågornas längd <output></output>
+            <input type="range" data-key="waveLen" min="4" max="20" step="0.5" data-unit="mm" />
+          </label>
+        </div>
+        <div data-show="holeChoice">
+          <div class="seg" data-key="loopStyle">
+            <button type="button" value="tab">Ögla utanför</button>
+            <button type="button" value="hole">Hål i brickan</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" data-key="rimEnabled" /> Upphöjd kant längs ytterkanten (i textens färg)</label>
+        <label class="field" data-show="rimEnabled">Kantens bredd <output></output>
+          <input type="range" data-key="rimWidth" min="0.8" max="4" step="0.1" data-unit="mm" />
+        </label>
+      </section>
+
+      <section>
         <h2>Font</h2>
         <div id="fontGrid" class="font-grid"></div>
         <label class="upload">Ladda upp egen font (TTF, OTF, WOFF)
@@ -59,14 +145,15 @@
 
       <section>
         <h2>Storlek</h2>
-        <div class="seg" data-key="sizeMode">
+        <p class="note" data-show="layoutMode=initial">Med initial styrs storleken av bokstavens höjd under Stil.</p>
+        <div class="seg" data-key="sizeMode" data-show="layoutMode=name">
           <button type="button" value="cap">Versalhöjd</button>
           <button type="button" value="width">Total bredd</button>
         </div>
-        <label class="field" data-show="sizeMode=cap">Versalhöjd <output></output>
+        <label class="field" data-show="sizeOnName=cap">Versalhöjd <output></output>
           <input type="range" data-key="capHeight" min="5" max="60" step="0.5" data-unit="mm" />
         </label>
-        <label class="field" data-show="sizeMode=width">Textens bredd <output></output>
+        <label class="field" data-show="sizeOnName=width">Textens bredd <output></output>
           <input type="range" data-key="width" min="20" max="240" step="1" data-unit="mm" />
         </label>
         <label class="field">Teckenavstånd <output></output>
@@ -93,7 +180,7 @@
         <div class="layer">
           <div class="layer-head">
             <label class="check"><input type="checkbox" data-key="midEnabled" /> Mellanlager</label>
-            <span class="swatches" data-color="midColor" data-show="midEnabled"></span>
+            <span class="swatches" data-color="midColor" data-show="midOrInitial"></span>
           </div>
           <div data-show="midEnabled">
             <label class="field">Kant runt texten <output></output>

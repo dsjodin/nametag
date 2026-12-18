@@ -41,6 +41,9 @@ function derived() {
   return {
     multiline: lines().length > 1,
     loopVisible: state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled),
+    midOrInitial: state.midEnabled || state.layoutMode === 'initial',
+    showCharm: state.layoutMode !== 'initial' && state.charm !== 'none',
+    holeChoice: state.baseShape !== 'contour' && (state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled)),
   };
 }
 
@@ -48,7 +51,8 @@ function testShow(expr) {
   const d = derived();
   const m = expr.match(/^(\w+)(!?=)(.+)$/);
   if (!m) return Boolean(expr in d ? d[expr] : state[expr]);
-  const val = String(state[m[1]]);
+  if (m[1] === 'sizeOnName' && state.layoutMode === 'initial') return false;
+  const val = String(state[m[1] === 'sizeOnName' ? 'sizeMode' : m[1]]);
   const hit = m[3].split(',').includes(val);
   return m[2] === '=' ? hit : !hit;
 }
@@ -120,6 +124,27 @@ for (const b of $$('[data-insert]')) {
     ta.focus();
     ta.selectionStart = ta.selectionEnd = s + b.dataset.insert.length;
     set('text', ta.value);
+  });
+}
+
+// Style presets: each sets the shape of the tag and leaves the text and font alone.
+const STYLE_KEYS = ['layoutMode', 'textDirection', 'lineScale', 'charm', 'baseShape', 'cornerRadius', 'rimEnabled', 'loopStyle', 'midEnabled', 'midOffset', 'baseOffset'];
+const PRESETS = {
+  standard: {},
+  outline: { midEnabled: true, midColor: '#1d1d1f', midOffset: 1.6, baseOffset: 3.4, baseColor: '#ffffff', textColor: '#e53935' },
+  vertical: { textDirection: 'vertical' },
+  pill: { baseShape: 'pill', loopStyle: 'hole', baseOffset: 4 },
+  rim: { baseShape: 'rounded', cornerRadius: 5, rimEnabled: true, baseOffset: 4 },
+  luggage: { baseShape: 'wavy', cornerRadius: 3, loopStyle: 'hole', lineScale: 0.5, baseOffset: 4 },
+  initial: { layoutMode: 'initial', midColor: '#ffffff', textColor: '#e53935', baseColor: '#1e88e5' },
+  charm: { charm: 'heart' },
+};
+for (const b of $$('[data-preset]')) {
+  b.addEventListener('click', () => {
+    for (const k of STYLE_KEYS) state[k] = DEFAULTS[k];
+    Object.assign(state, PRESETS[b.dataset.preset]);
+    if (state.layoutMode !== 'initial' && state.glassMode === 'none') state.loopEnabled = true;
+    set('text', state.text);
   });
 }
 
