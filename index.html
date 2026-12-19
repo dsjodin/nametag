@@ -125,6 +125,7 @@
           <button type="button" data-preset="luggage"><b>Bagagelapp</b><span>Vågig kant, liten rad 2</span></button>
           <button type="button" data-preset="initial"><b>Initial</b><span>Namnet i en stor bokstav</span></button>
           <button type="button" data-preset="charm"><b>Med symbol</b><span>Hjärta, stjärna, tass …</span></button>
+          <button type="button" data-preset="xmas"><b>Jul</b><span>Tomteluva på första bokstaven</span></button>
         </div>
 
         <h3>Upplägg</h3>
@@ -180,6 +181,22 @@
             <input id="charmSize" type="range" data-key="charmSize" min="0.4" max="1.6" step="0.05" data-unit="× bokstavshöjd" />
           </label>
         </div>
+        <div data-show="layoutMode=name">
+          <h3>Mössa på första bokstaven</h3>
+          <select id="hat" class="wide" data-key="hat">
+            <option value="none">Ingen mössa</option>
+            <option value="santa">Tomteluva</option>
+          </select>
+          <div data-show="showHat">
+            <label class="field">Mössans storlek <output></output>
+              <input id="hatSize" type="range" data-key="hatSize" min="0.6" max="1.8" step="0.05" data-unit="× bokstaven" />
+            </label>
+            <label class="field">Lutning <output></output>
+              <input id="hatAngle" type="range" data-key="hatAngle" min="-10" max="45" step="1" data-unit="°" />
+            </label>
+            <p class="note">Mössans kant täcker toppen av bokstaven. Färgerna väljs under Färger och lager.</p>
+          </div>
+        </div>
         <button type="button" class="next" data-goto="colors">Nästa: Färger och lager</button>
       </section>
 
@@ -194,6 +211,11 @@
           <label class="check" data-show="multiline"><input id="perLineColor" type="checkbox" data-key="perLineColor" /> Egen färg per rad</label>
           <div id="lineColors" data-show="perLineColor"></div>
           <p class="note" data-show="rimEnabled">Den upphöjda kanten får textens färg.</p>
+        </div>
+        <div class="layer" data-show="showHat">
+          <div class="layer-head"><span>Tomteluva</span><span class="swatches" data-color="hatColor"></span></div>
+          <div class="layer-head sub"><span>Kant och tofs</span><span class="swatches" data-color="hatTrimColor"></span></div>
+          <p class="note">Luvan är mörkröd så att den syns mot en röd bas. Välj samma röda som basen om du vill spara ett filament: luvan syns då bara på höjden.</p>
         </div>
         <div class="layer" data-show="showCharm">
           <div class="layer-head"><span>Symbol</span><span class="swatches" data-color="charmColor"></span></div>

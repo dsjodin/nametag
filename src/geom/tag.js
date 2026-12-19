@@ -5,7 +5,7 @@ import {
   circle, rect, bar, stroke, strokeVar, rayFarthest, distToPaths,
 } from './clip.js';
 import { layoutText } from './text.js';
-import { charmPaths } from './charms.js';
+import { charmPaths, santaHat } from './charms.js';
 import { plateShape, rimPaths, fitInside } from './styles.js';
 
 export const PLA_DENSITY = 1.24; // g/cm³
@@ -61,6 +61,11 @@ export const DEFAULTS = {
   charm: 'none', // symbol after the name: none | heart | star | moon | paw | bone | leaf
   charmSize: 0.8, // relative to the cap height
   charmColor: '#f06292',
+  hat: 'none', // 'none' | 'santa': a Santa hat over the first letter
+  hatSize: 1, // relative to the first letter's width
+  hatAngle: 25, // tilt, the brim rises to the right
+  hatColor: '#b71c1c',
+  hatTrimColor: '#ffffff',
   baseShape: 'contour', // 'contour' | 'rounded' | 'pill' | 'wavy'
   cornerRadius: 4,
   waveAmp: 1.2,
@@ -372,6 +377,7 @@ export function buildTag(font, input) {
   let lay;
   let T, lineT;
   let L = null; // the big letter in initial mode
+  let firstGlyph = null; // the first letter, for the Santa hat
   if (S.layoutMode === 'initial') {
     const first = [...lines.join('').trim()][0].toLocaleUpperCase('sv-SE');
     L = layoutText(font, { lines: [first], letterSpacing: 0, lineSpacing: 1, align: 'center', capHeight: S.initialHeight }).all;
@@ -400,6 +406,7 @@ export function buildTag(font, input) {
     lay = layoutText(font, { ...layoutOpts, capHeight });
     T = lay.all;
     lineT = lay.lines;
+    firstGlyph = lay.first;
     if (S.textThicken) {
       T = offset(T, S.textThicken);
       lineT = lineT.map((l) => offset(l, S.textThicken));
@@ -418,7 +425,18 @@ export function buildTag(font, input) {
     T = diff(T, C);
     lineT = lineT.map((l) => diff(l, C));
   }
-  let U0 = C ? union(T, C) : T; // everything on top
+  // A Santa hat over the first letter: the brim covers the letter's top.
+  let Hb = null, Ht = null;
+  if (S.hat === 'santa' && firstGlyph && firstGlyph.length && S.layoutMode !== 'initial') {
+    const fb = bounds(firstGlyph);
+    const h = santaHat(fb, Math.max(fb.w, 0.75 * capHeight) * S.hatSize, S.hatAngle);
+    Hb = h.body; Ht = h.trim;
+    const all = union(Hb, Ht);
+    T = diff(T, all);
+    lineT = lineT.map((l) => diff(l, all));
+    if (C) C = diff(C, all);
+  }
+  let U0 = union(union(T, C || []), Hb ? union(Hb, Ht) : []); // everything on top
   const shapeOf = L ? union(L, U0) : U0;
 
   // Room for a hole inside the plate, on the side the loop goes.
@@ -458,6 +476,7 @@ export function buildTag(font, input) {
   lineT = lineT.map((l) => translate(l, cx0, cy0));
   if (M) M = translate(M, cx0, cy0);
   if (C) C = translate(C, cx0, cy0);
+  if (Hb) { Hb = translate(Hb, cx0, cy0); Ht = translate(Ht, cx0, cy0); }
   U0 = translate(U0, cx0, cy0);
 
   const zb = S.baseHeight;
@@ -479,7 +498,13 @@ export function buildTag(font, input) {
     }
     return [{ name: 'Text', role: 'text', color: S.textColor, paths: T, z0: zm, z1: zt }];
   };
-  const charmPart = () => (C ? [{ name: 'Symbol', role: 'text', color: S.charmColor, paths: C, z0: zm, z1: zt }] : []);
+  const charmPart = () => [
+    ...(C ? [{ name: 'Symbol', role: 'text', color: S.charmColor, paths: C, z0: zm, z1: zt }] : []),
+    ...(Hb ? [
+      { name: 'Tomteluva', role: 'text', color: S.hatColor, paths: Hb, z0: zm, z1: zt },
+      { name: 'Tomteluvans kant', role: 'text', color: S.hatTrimColor, paths: Ht, z0: zm, z1: zt },
+    ] : []),
+  ];
   const rimPart = (base) => {
     if (!S.rimEnabled) return [];
     let rim = rimPaths(base, S.rimWidth);

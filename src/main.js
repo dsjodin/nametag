@@ -42,6 +42,7 @@ function derived() {
     multiline: lines().length > 1,
     loopVisible: state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled),
     midOrInitial: state.midEnabled || state.layoutMode === 'initial',
+    showHat: state.layoutMode !== 'initial' && state.hat !== 'none',
     showCharm: state.layoutMode !== 'initial' && state.charm !== 'none',
     holeChoice: state.baseShape !== 'contour' && (state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled)),
   };
@@ -169,7 +170,7 @@ for (const b of $$('[data-insert]')) {
 }
 
 // Style presets: each sets the shape of the tag and leaves the text and font alone.
-const STYLE_KEYS = ['layoutMode', 'textDirection', 'lineScale', 'charm', 'baseShape', 'cornerRadius', 'rimEnabled', 'loopStyle', 'midEnabled', 'midOffset', 'baseOffset'];
+const STYLE_KEYS = ['layoutMode', 'textDirection', 'lineScale', 'charm', 'hat', 'baseShape', 'cornerRadius', 'rimEnabled', 'loopStyle', 'midEnabled', 'midOffset', 'baseOffset'];
 const PRESETS = {
   standard: {},
   outline: { midEnabled: true, midColor: '#1d1d1f', midOffset: 1.6, baseOffset: 3.4, baseColor: '#ffffff', textColor: '#e53935' },
@@ -179,6 +180,7 @@ const PRESETS = {
   luggage: { baseShape: 'wavy', cornerRadius: 3, loopStyle: 'hole', lineScale: 0.5, baseOffset: 4 },
   initial: { layoutMode: 'initial', midColor: '#ffffff', textColor: '#e53935', baseColor: '#1e88e5' },
   charm: { charm: 'heart' },
+  xmas: { hat: 'santa', baseColor: '#e53935', textColor: '#ffffff', hatColor: '#b71c1c', hatTrimColor: '#ffffff' },
 };
 // The style whose settings match the current ones is marked as chosen.
 function activePreset() {

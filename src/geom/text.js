@@ -94,6 +94,7 @@ export function layoutText(font, opts) {
   let baseY = 0;
   let colX = 0;
   let prevCh = capHeight;
+  let first = null; // ink of the first letter of the first line, for the Santa hat
   lines.forEach((line, li) => {
     const ch = capHeight * (li ? lineScale : 1);
     const s = ch / capHeightUnits(font); // mm per font unit
@@ -136,7 +137,11 @@ export function layoutText(font, opts) {
       let x = 0;
       for (const it of items) {
         x += (it.kern || 0) + it.pad;
-        if (it.paths.length) glyphPaths.push(...translate(it.paths, x, baseY));
+        if (it.paths.length) {
+          const g = translate(it.paths, x, baseY);
+          if (li === 0 && !first) first = g;
+          glyphPaths.push(...g);
+        }
         x += it.adv + it.pad + letterSpacing;
       }
     } else {
@@ -147,7 +152,9 @@ export function layoutText(font, opts) {
       for (const it of items) {
         if (!it.paths.length) { y -= ch * 0.5; continue; } // a space
         const b = bounds(it.paths);
-        glyphPaths.push(...translate(it.paths, -(b.minX + b.maxX) / 2, y - b.maxY));
+        const g = translate(it.paths, -(b.minX + b.maxX) / 2, y - b.maxY);
+        if (li === 0 && !first) first = g;
+        glyphPaths.push(...g);
         y -= b.h + gap;
         w = Math.max(w, b.w);
       }
@@ -155,19 +162,21 @@ export function layoutText(font, opts) {
       if (col.length) {
         const b = bounds(col);
         out.push(translate(col, colX - b.minX, 0));
+        if (li === 0 && first) first = translate(first, colX - b.minX, 0);
         colX += b.w + lineSpacing * ch * 0.35;
       } else out.push([]);
       return;
     }
     out.push(union(glyphPaths));
   });
-  if (vertical) return { lines: out, all: union(out.flat()) };
+  if (vertical) return { lines: out, all: union(out.flat()), first };
   // Horizontal alignment per line based on actual ink bounds.
-  const aligned = out.map((p) => {
+  const aligned = out.map((p, i) => {
     if (!p.length) return p;
     const b = bounds(p);
     const dx = align === 'left' ? -b.minX : align === 'right' ? -b.maxX : -(b.minX + b.maxX) / 2;
+    if (i === 0 && first) first = translate(first, dx, 0);
     return translate(p, dx, 0);
   });
-  return { lines: aligned, all: union(aligned.flat()) };
+  return { lines: aligned, all: union(aligned.flat()), first };
 }

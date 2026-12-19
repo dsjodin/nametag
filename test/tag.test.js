@@ -282,3 +282,24 @@ describe('styles', () => {
     expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
   });
 });
+
+describe('Santa hat', () => {
+  it('sits on the first letter, in two colours, clear of the text', async () => {
+    const { intersect, bounds, areaCentroid } = await import('../src/geom/clip.js');
+    for (const text of ['Sofia', 'Kenzo\nBerg']) {
+      const r = buildTag(script, { text, hat: 'santa' });
+      const body = r.parts.find((p) => p.name === 'Tomteluva');
+      const trim = r.parts.find((p) => p.name === 'Tomteluvans kant');
+      const txt = r.parts.find((p) => p.name === 'Text');
+      expect(body && trim).toBeTruthy();
+      // No overlap beyond rounding slivers.
+      expect(Math.abs(areaCentroid(intersect(body.paths, trim.paths)).area)).toBeLessThan(0.01);
+      expect(Math.abs(areaCentroid(intersect(txt.paths, trim.paths)).area)).toBeLessThan(0.01);
+      // Over the first letter: at the left end of the text and reaching above it.
+      const hb = bounds(body.paths), tb = bounds(txt.paths);
+      expect(hb.minX).toBeLessThan(tb.minX + 5);
+      expect(hb.maxY).toBeGreaterThan(tb.maxY);
+      expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
+    }
+  });
+});
