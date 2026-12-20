@@ -1,6 +1,6 @@
 // Small symbols ("charms") that sit at the end of a name: heart, star, moon, paw, bone, leaf.
 // Each is drawn centred on the origin, about h mm tall, as Clipper paths.
-import { pathFromMm, union, diff, circle, stroke } from './clip.js';
+import { pathFromMm, union, diff, circle, stroke, offset } from './clip.js';
 
 const ellipse = (cx, cy, rx, ry, rot = 0, n = 48) => {
   const pts = [];
@@ -128,8 +128,12 @@ export function santaHat(b, w, angleDeg = 25, shift = 0) {
   const a = (angleDeg * Math.PI) / 180;
   const cx = (b.minX + b.maxX) / 2 + shift * w, cy = b.maxY - sag * w;
   const place = (pts) => pts.map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
-  const brim = stroke(place(line), 0.3 * w, true);
-  const pom = circle(-0.86 * w, 0.12 * w, 0.2 * w)[0].map((q) => [q.X / 1000, q.Y / 1000]);
-  const trim = union([...brim, pathFromMm(place(pom))]);
-  return { body: diff([pathFromMm(place(body))], trim), trim };
+  // The pompom stands free: a groove down to the base separates it from the hat and the brim,
+  // wide enough to print (at least 0.7 mm).
+  const gap = Math.max(0.7, 0.05 * w);
+  const pom = [pathFromMm(place(circle(-0.86 * w, 0.12 * w, 0.2 * w)[0].map((q) => [q.X / 1000, q.Y / 1000])))];
+  const around = offset(pom, gap);
+  const brim = diff(stroke(place(line), 0.3 * w, true), around);
+  const trim = union([...brim, ...pom]);
+  return { body: diff(diff([pathFromMm(place(body))], brim), around), trim };
 }

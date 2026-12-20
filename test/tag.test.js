@@ -323,3 +323,21 @@ describe('Santa hat on a glass', () => {
     }
   });
 });
+
+describe('Santa hat pompom', () => {
+  it('stands free of the hat and the brim', async () => {
+    const { shapes, distToPaths, bounds, pathFromMm } = await import('../src/geom/clip.js');
+    const r = buildTag(script, { text: 'Sofia', hat: 'santa' });
+    const body = r.parts.find((p) => p.name === 'Tomteluva').paths;
+    const trim = r.parts.find((p) => p.name === 'Tomteluvans kant').paths;
+    // The trim is two pieces: the brim and the pompom, the pompom the leftmost.
+    const pieces = shapes(trim).map((sh) => [pathFromMm(sh.outer)]).sort((a, b) => bounds(a).minX - bounds(b).minX);
+    expect(pieces.length).toBe(2);
+    const pom = pieces[0];
+    const pb = bounds(pom);
+    const c = { x: (pb.minX + pb.maxX) / 2, y: (pb.minY + pb.maxY) / 2 };
+    const r0 = pb.w / 2;
+    expect(distToPaths(body, c) - r0).toBeGreaterThan(0.55);
+    expect(distToPaths(pieces[1], c) - r0).toBeGreaterThan(0.55);
+  });
+});
