@@ -2,11 +2,11 @@
 // and the optional drinking-glass attachments.
 import {
   pathFromMm, union, diff, intersect, offset, fillHoles, dropSmall, areaCentroid, bounds, translate,
-  circle, rect, bar, stroke, strokeVar, rayFarthest, distToPaths,
+  circle, rect, bar, stroke, strokeVar, rayFarthest, distToPaths, convexHull,
 } from './clip.js';
 import { layoutText } from './text.js';
 import { charmPaths, santaHat } from './charms.js';
-import { plateShape, rimPaths, fitInside } from './styles.js';
+import { plateShape, rimPaths, fitInside, roundedRect } from './styles.js';
 
 export const PLA_DENSITY = 1.24; // g/cm³
 
@@ -63,7 +63,8 @@ export const DEFAULTS = {
   charmColor: '#f06292',
   hat: 'none', // 'none' | 'santa': a Santa hat over the first letter
   hatSize: 1, // relative to the first letter's width
-  hatAngle: 25, // tilt, the brim rises to the right
+  hatAngle: 20, // tilt, the brim rises to the right
+  hatShift: -0.35, // sideways, × the brim's width from the letter's middle; negative is to the left
   hatColor: '#b71c1c',
   hatTrimColor: '#ffffff',
   baseShape: 'contour', // 'contour' | 'rounded' | 'pill' | 'wavy'
@@ -433,14 +434,16 @@ export function buildTag(font, input) {
   if (S.hat === 'santa' && firstGlyph && firstGlyph.length && S.layoutMode !== 'initial') {
     const fb = bounds(firstGlyph);
     const w = Math.max(fb.w, 0.75 * capHeight) * S.hatSize;
-    const h = santaHat(fb, w, S.hatAngle);
+    const h = santaHat(fb, w, S.hatAngle, S.hatShift);
     const all = union(h.body, h.trim);
     const clear = offset(union(T, C || []), HAT_GAP);
     const hits = (dy) => Math.abs(areaCentroid(intersect(translate(all, 0, dy), clear)).area) > 0.005;
-    let dy = 0;
-    if (hits(0)) {
-      let lo = 0, hi = fb.h + w;
-      while (hits(hi) && hi < 10 * (fb.h + w)) hi *= 1.5;
+    // Lower the hat until it rests on the text. Pushed out to the side it would slide down past
+    // the letter, so it goes no lower than a third of the letter's height below its top.
+    let lo = -fb.h / 3, hi = fb.h + w;
+    while (hits(hi) && hi < 10 * (fb.h + w)) hi *= 1.5;
+    let dy = lo;
+    if (hits(lo)) {
       for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if (hits(mid)) lo = mid; else hi = mid; }
       dy = hi;
     }
@@ -572,9 +575,17 @@ export function buildTag(font, input) {
     // mass so the tag hangs level; placed again once the block itself has moved the centre of mass.
     let cx = com0.x;
     for (let i = 0; i < 4; i++) {
-      const band = intersect(B, rect(cx - W / 2 - wall, -1e4, cx + W / 2 + wall, 1e4));
+      // The pocket opens at the highest point of the top edge over its own width.
+      const band = intersect(B, rect(cx - W / 2, -1e4, cx + W / 2, 1e4));
       const yTop = (band.length ? bounds(band) : bounds(B)).maxY;
-      const block = rect(cx - W / 2 - wall, yTop - S.clipInsert - wall, cx + W / 2 + wall, yTop);
+      // Where the top edge slopes (beside a Santa hat, say) the block would stand out as a square
+      // shoulder; trim it to the tag's outline stretched over the pocket's mouth, so it follows the slope.
+      const x0 = cx - W / 2 - wall, x1 = cx + W / 2 + wall;
+      const near = intersect(B, rect(x0 - 12, -1e4, x1 + 12, 1e4));
+      const pts = near.flatMap((p) => p.map((q) => [q.X / 1000, q.Y / 1000]));
+      pts.push([cx - W / 2, yTop], [cx + W / 2, yTop], [x0, yTop - wall], [x1, yTop - wall]);
+      const hull = [pathFromMm(convexHull(pts))];
+      const block = intersect(roundedRect(x0, yTop - S.clipInsert - wall, x1, yTop, wall * 0.9), hull);
       let solid = union(B, block);
       const f = Math.max(0.5, S.loopFillet);
       const closed = offset(offset(solid, f), -f);

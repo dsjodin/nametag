@@ -106,26 +106,30 @@ function cubic(p0, p1, p2, p3, n = 16) {
 }
 
 /**
- * A Santa hat sitting on a letter with ink bounds b: a red body that rises and flops over to the
- * left, a white brim across the top of the letter and a white pompom at the tip. w is the brim's
- * width; the hat is tipped angleDeg counter-clockwise, so the brim rises to the right.
- * Returns { body, trim } as Clipper paths.
+ * A Santa hat for a letter with ink bounds b: a red body that rises and flops over to the left,
+ * a white brim bent in a gentle arch, as if around a head, and a white pompom at the tip.
+ * w is the brim's width; the hat is tipped angleDeg counter-clockwise (the brim rises to the
+ * right) and its brim centred shift × w from the letter's middle (negative: to the left).
+ * The hat is placed with the brim's middle at the letter's top; the caller moves it up or down
+ * until it rests on the text. Returns { body, trim } as Clipper paths.
  */
-export function santaHat(b, w, angleDeg = 25) {
+export function santaHat(b, w, angleDeg = 25, shift = 0) {
   const P = (x, y) => [x * w, y * w];
-  const body = [P(0.5, 0.04)];
-  body.push(...cubic(P(0.5, 0.04), P(0.44, 0.62), P(0.12, 0.98), P(-0.22, 0.9)));
-  body.push(...cubic(P(-0.22, 0.9), P(-0.56, 0.82), P(-0.78, 0.5), P(-0.84, 0.16)));
-  body.push(...cubic(P(-0.84, 0.16), P(-0.7, 0.36), P(-0.5, 0.42), P(-0.46, 0.04)));
-  const brimR = 0.16 * w;
-  const brim = [];
-  const n = 14;
-  for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (Math.PI * i) / n; brim.push([0.6 * w - brimR + brimR * Math.cos(a), brimR * Math.sin(a)]); }
-  for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (Math.PI * i) / n; brim.push([-0.6 * w + brimR + brimR * Math.cos(a), brimR * Math.sin(a)]); }
-  const pom = circle(-0.86 * w, 0.12 * w, 0.2 * w);
+  const sag = 0.09; // how much the brim arches, as a part of w
+  const arch = (x) => sag * (1 - (x / 0.6) ** 2); // the brim's centre line, 0 at its ends
+  const body = [P(0.5, arch(0.5) + 0.02)];
+  body.push(...cubic(P(0.5, arch(0.5) + 0.02), P(0.44, 0.66), P(0.12, 1.02), P(-0.22, 0.94)));
+  body.push(...cubic(P(-0.22, 0.94), P(-0.56, 0.86), P(-0.78, 0.52), P(-0.84, 0.16)));
+  body.push(...cubic(P(-0.84, 0.16), P(-0.7, 0.36), P(-0.5, 0.44), P(-0.46, arch(0.46) + 0.02)));
+  // Close the body along the arch, so no corner of it shows below the brim.
+  for (let i = 1; i < 12; i++) { const x = -0.46 + (0.96 * i) / 12; body.push(P(x, arch(x) + 0.02)); }
+  const line = [];
+  for (let i = 0; i <= 24; i++) { const x = -0.6 + (1.2 * i) / 24; line.push(P(x, arch(x))); }
   const a = (angleDeg * Math.PI) / 180;
-  const cx = (b.minX + b.maxX) / 2 + 0.04 * w, cy = b.maxY; // lifted further by the caller until it clears the text
+  const cx = (b.minX + b.maxX) / 2 + shift * w, cy = b.maxY - sag * w;
   const place = (pts) => pts.map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
-  const trim = union([pathFromMm(place(brim)), pathFromMm(place(pom[0].map((q) => [q.X / 1000, q.Y / 1000])))]);
+  const brim = stroke(place(line), 0.3 * w, true);
+  const pom = circle(-0.86 * w, 0.12 * w, 0.2 * w)[0].map((q) => [q.X / 1000, q.Y / 1000]);
+  const trim = union([...brim, pathFromMm(place(pom))]);
   return { body: diff([pathFromMm(place(body))], trim), trim };
 }

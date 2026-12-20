@@ -309,3 +309,17 @@ describe('Santa hat', () => {
     }
   });
 });
+
+describe('Santa hat on a glass', () => {
+  it('hangs level from a top loop, the glass hook and the clip', async () => {
+    for (const glassMode of ['none', 'hook', 'clip']) {
+      const r = buildTag(script, { text: 'Kenzo', hat: 'santa', glassMode, loopPlacement: 'top' });
+      expect(r.parts.some((p) => p.name === 'Tomteluva'), glassMode).toBe(true);
+      if (glassMode === 'clip') expect(Math.abs(r.hook.x - r.com.x), glassMode).toBeLessThan(0.05);
+      else {
+        expect(Math.abs(r.loop.x - r.com.x), glassMode).toBeLessThan(0.05);
+        expect(Math.abs(r.hangDeg), glassMode).toBeLessThan(0.2);
+      }
+    }
+  });
+});

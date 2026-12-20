@@ -233,7 +233,7 @@ export function strokeVar(ptsMm, widths) {
   return union(pieces);
 }
 
-function convexHull(pts) {
+export function convexHull(pts) {
   const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lower = [], upper = [];
