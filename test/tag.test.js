@@ -325,7 +325,7 @@ describe('Santa hat on a glass', () => {
 });
 
 describe('Santa hat pompom', () => {
-  it('stands free of the hat and the brim', async () => {
+  it('hangs clear of the brim and meets the hat only at its tip', async () => {
     const { shapes, distToPaths, bounds, pathFromMm } = await import('../src/geom/clip.js');
     const r = buildTag(script, { text: 'Sofia', hat: 'santa' });
     const body = r.parts.find((p) => p.name === 'Tomteluva').paths;
@@ -337,7 +337,12 @@ describe('Santa hat pompom', () => {
     const pb = bounds(pom);
     const c = { x: (pb.minX + pb.maxX) / 2, y: (pb.minY + pb.maxY) / 2 };
     const r0 = pb.w / 2;
-    expect(distToPaths(body, c) - r0).toBeGreaterThan(0.55);
-    expect(distToPaths(pieces[1], c) - r0).toBeGreaterThan(0.55);
+    // Clear of the brim, and touching the hat (its tip) without a gap.
+    expect(distToPaths(pieces[1], c) - r0).toBeGreaterThan(1);
+    expect(distToPaths(body, c) - r0).toBeLessThan(0.1);
+    // Only the tip of the hat reaches the pompom: little of the hat lies close to it.
+    const { intersect, offset, areaCentroid } = await import('../src/geom/clip.js');
+    const near = Math.abs(areaCentroid(intersect(body, offset(pom, 1))).area);
+    expect(near).toBeLessThan(0.12 * Math.PI * r0 * r0);
   });
 });

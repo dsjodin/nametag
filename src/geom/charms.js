@@ -1,6 +1,6 @@
 // Small symbols ("charms") that sit at the end of a name: heart, star, moon, paw, bone, leaf.
 // Each is drawn centred on the origin, about h mm tall, as Clipper paths.
-import { pathFromMm, union, diff, circle, stroke, offset } from './clip.js';
+import { pathFromMm, union, diff, circle, stroke } from './clip.js';
 
 const ellipse = (cx, cy, rx, ry, rot = 0, n = 48) => {
   const pts = [];
@@ -117,10 +117,15 @@ export function santaHat(b, w, angleDeg = 25, shift = 0) {
   const P = (x, y) => [x * w, y * w];
   const sag = 0.09; // how much the brim arches, as a part of w
   const arch = (x) => sag * (1 - (x / 0.6) ** 2); // the brim's centre line, 0 at its ends
+  // The pompom hangs out past the brim's left end, clear of it, and the hat's tip bends out to
+  // it and ends just inside it, so the pompom only meets the hat at the very tip.
+  const pomC = [-1.06, 0.2], pomR = 0.2;
+  const tipOut = [pomC[0] + 0.15 * Math.cos(1.0), pomC[1] + 0.15 * Math.sin(1.0)];
+  const tipIn = [pomC[0] + 0.15 * Math.cos(0.35), pomC[1] + 0.15 * Math.sin(0.35)];
   const body = [P(0.5, arch(0.5) + 0.02)];
   body.push(...cubic(P(0.5, arch(0.5) + 0.02), P(0.44, 0.66), P(0.12, 1.02), P(-0.22, 0.94)));
-  body.push(...cubic(P(-0.22, 0.94), P(-0.56, 0.86), P(-0.78, 0.52), P(-0.84, 0.16)));
-  body.push(...cubic(P(-0.84, 0.16), P(-0.7, 0.36), P(-0.5, 0.44), P(-0.46, arch(0.46) + 0.02)));
+  body.push(...cubic(P(-0.22, 0.94), P(-0.6, 0.88), P(-0.86, 0.66), P(...tipOut)));
+  body.push(...cubic(P(...tipIn), P(-0.74, 0.42), P(-0.52, 0.46), P(-0.46, arch(0.46) + 0.02)));
   // Close the body along the arch, so no corner of it shows below the brim.
   for (let i = 1; i < 12; i++) { const x = -0.46 + (0.96 * i) / 12; body.push(P(x, arch(x) + 0.02)); }
   const line = [];
@@ -128,12 +133,8 @@ export function santaHat(b, w, angleDeg = 25, shift = 0) {
   const a = (angleDeg * Math.PI) / 180;
   const cx = (b.minX + b.maxX) / 2 + shift * w, cy = b.maxY - sag * w;
   const place = (pts) => pts.map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
-  // The pompom stands free: a groove down to the base separates it from the hat and the brim,
-  // wide enough to print (at least 0.7 mm).
-  const gap = Math.max(0.7, 0.05 * w);
-  const pom = [pathFromMm(place(circle(-0.86 * w, 0.12 * w, 0.2 * w)[0].map((q) => [q.X / 1000, q.Y / 1000])))];
-  const around = offset(pom, gap);
-  const brim = diff(stroke(place(line), 0.3 * w, true), around);
+  const brim = stroke(place(line), 0.3 * w, true);
+  const pom = [pathFromMm(place(circle(pomC[0] * w, pomC[1] * w, pomR * w)[0].map((q) => [q.X / 1000, q.Y / 1000])))];
   const trim = union([...brim, ...pom]);
-  return { body: diff(diff([pathFromMm(place(body))], brim), around), trim };
+  return { body: diff([pathFromMm(place(body))], trim), trim };
 }
