@@ -285,20 +285,26 @@ describe('styles', () => {
 
 describe('Santa hat', () => {
   it('sits on the first letter, in two colours, clear of the text', async () => {
-    const { intersect, bounds, areaCentroid } = await import('../src/geom/clip.js');
+    const { intersect, bounds, areaCentroid, offset, union } = await import('../src/geom/clip.js');
     for (const text of ['Sofia', 'Kenzo\nBerg']) {
       const r = buildTag(script, { text, hat: 'santa' });
       const body = r.parts.find((p) => p.name === 'Tomteluva');
       const trim = r.parts.find((p) => p.name === 'Tomteluvans kant');
       const txt = r.parts.find((p) => p.name === 'Text');
       expect(body && trim).toBeTruthy();
-      // No overlap beyond rounding slivers.
+      // The hat never covers the text: it keeps a small gap to every letter.
       expect(Math.abs(areaCentroid(intersect(body.paths, trim.paths)).area)).toBeLessThan(0.01);
-      expect(Math.abs(areaCentroid(intersect(txt.paths, trim.paths)).area)).toBeLessThan(0.01);
+      const near = offset(txt.paths, 0.5);
+      expect(Math.abs(areaCentroid(intersect(near, union(body.paths, trim.paths))).area)).toBeLessThan(0.01);
+      // The text is whole: the same as without a hat.
+      const plain = buildTag(script, { text, hat: 'none' }).parts.find((p) => p.name === 'Text');
+      expect(Math.abs(areaCentroid(txt.paths).area - areaCentroid(plain.paths).area)).toBeLessThan(0.05);
       // Over the first letter: at the left end of the text and reaching above it.
       const hb = bounds(body.paths), tb = bounds(txt.paths);
       expect(hb.minX).toBeLessThan(tb.minX + 5);
       expect(hb.maxY).toBeGreaterThan(tb.maxY);
+      // It rests on the letter: lifted no further than needed.
+      expect(bounds(trim.paths).minY).toBeLessThan(tb.maxY);
       expect(Math.abs(r.hangDeg)).toBeLessThan(0.2);
     }
   });

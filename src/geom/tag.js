@@ -364,6 +364,8 @@ export function clipPaths(S, baseHeight) {
   };
 }
 
+const HAT_GAP = 0.6; // room between the Santa hat and the letters
+
 export function buildTag(font, input) {
   const S = { ...DEFAULTS, ...input };
   const warnings = [];
@@ -425,16 +427,25 @@ export function buildTag(font, input) {
     T = diff(T, C);
     lineT = lineT.map((l) => diff(l, C));
   }
-  // A Santa hat over the first letter: the brim covers the letter's top.
+  // A Santa hat on the first letter. It sits on top of the text and never covers it: it is
+  // lifted just enough to clear every letter by a small gap, so the base still joins them.
   let Hb = null, Ht = null;
   if (S.hat === 'santa' && firstGlyph && firstGlyph.length && S.layoutMode !== 'initial') {
     const fb = bounds(firstGlyph);
-    const h = santaHat(fb, Math.max(fb.w, 0.75 * capHeight) * S.hatSize, S.hatAngle);
-    Hb = h.body; Ht = h.trim;
-    const all = union(Hb, Ht);
-    T = diff(T, all);
-    lineT = lineT.map((l) => diff(l, all));
-    if (C) C = diff(C, all);
+    const w = Math.max(fb.w, 0.75 * capHeight) * S.hatSize;
+    const h = santaHat(fb, w, S.hatAngle);
+    const all = union(h.body, h.trim);
+    const clear = offset(union(T, C || []), HAT_GAP);
+    const hits = (dy) => Math.abs(areaCentroid(intersect(translate(all, 0, dy), clear)).area) > 0.005;
+    let dy = 0;
+    if (hits(0)) {
+      let lo = 0, hi = fb.h + w;
+      while (hits(hi) && hi < 10 * (fb.h + w)) hi *= 1.5;
+      for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if (hits(mid)) lo = mid; else hi = mid; }
+      dy = hi;
+    }
+    Hb = translate(h.body, 0, dy);
+    Ht = translate(h.trim, 0, dy);
   }
   let U0 = union(union(T, C || []), Hb ? union(Hb, Ht) : []); // everything on top
   const shapeOf = L ? union(L, U0) : U0;

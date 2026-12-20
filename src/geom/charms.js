@@ -124,7 +124,7 @@ export function santaHat(b, w, angleDeg = 25) {
   for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (Math.PI * i) / n; brim.push([-0.6 * w + brimR + brimR * Math.cos(a), brimR * Math.sin(a)]); }
   const pom = circle(-0.86 * w, 0.12 * w, 0.2 * w);
   const a = (angleDeg * Math.PI) / 180;
-  const cx = (b.minX + b.maxX) / 2 + 0.04 * w, cy = b.maxY - 0.06 * w; // the brim covers just the top of the letter
+  const cx = (b.minX + b.maxX) / 2 + 0.04 * w, cy = b.maxY; // lifted further by the caller until it clears the text
   const place = (pts) => pts.map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
   const trim = union([pathFromMm(place(brim)), pathFromMm(place(pom[0].map((q) => [q.X / 1000, q.Y / 1000])))]);
   return { body: diff([pathFromMm(place(body))], trim), trim };
