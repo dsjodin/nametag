@@ -56,6 +56,14 @@ describe('gift card', () => {
     expect(part(c, 'Chip').z1).toBeCloseTo(1.4, 5);
   });
 
+  it('draws each pattern, in the colour chosen for it', () => {
+    const textArea = (o) => area(part(buildCard(fonts, o), 'Text').paths);
+    const none = textArea({ cardPattern: 'none' });
+    for (const pat of ['snow', 'stars', 'band']) expect(textArea({ cardPattern: pat })).toBeGreaterThan(none + 10);
+    const chipNone = area(part(buildCard(fonts, { cardPattern: 'none' }), 'Chip').paths);
+    expect(area(part(buildCard(fonts, { cardPattern: 'stars', cardPatternColor: 'chip' }), 'Chip').paths)).toBeGreaterThan(chipNone + 10);
+  });
+
   it('reads one child per line, with or without separators', () => {
     expect(parseCardBatch('Arvid 500\nElsa; 300 kr\nMaximilian,1000\n\nNora', '200')).toEqual([
       { name: 'Arvid', amount: '500' }, { name: 'Elsa', amount: '300' }, { name: 'Maximilian', amount: '1000' }, { name: 'Nora', amount: '200' },

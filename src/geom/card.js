@@ -108,7 +108,7 @@ function patternPaths(kind, keep) {
   const W = CARD_W, H = CARD_H;
   const pieces = kind === 'snow' ? SPOTS.map(([x, y, r]) => snowflake(x, y, r, r > 3 ? 0.7 : 0.6))
     : kind === 'stars' ? SPOTS.map(([x, y, r]) => translate(charmPaths('star', r * 1.7), x, y)) : null;
-  if (pieces) return union(pieces.filter((p) => !intersect(p, keep).length));
+  if (pieces) return union(pieces.filter((p) => !intersect(p, keep).length).flat());
   if (kind === 'band') {
     const top = [], bot = [];
     for (let i = 0; i <= 48; i++) {
@@ -212,8 +212,7 @@ export function buildCard(fonts, input) {
   text.push(...from.paths);
   if (from.cap && from.cap < 2.3) warnings.push(`Avsändaren blev bara ${from.cap.toFixed(1).replace('.', ',')} mm hög för att få plats bredvid beloppet. Korta texten.`);
 
-  // The pattern, kept clear of everything else.
-  // Flakes and stars keep well clear of the texts; the wave runs behind them with a thin
+  // The pattern. Flakes and stars keep well clear of the texts; the wave runs behind them with a thin
   // outline in the card's colour, as if the text were printed on top of it.
   const keep = offset(union([...text, ...gold, ...detail, ...ch.outer]), S.cardPattern === 'band' ? 0.6 : 1.1);
   let pattern = patternPaths(S.cardPattern, keep);
