@@ -28,6 +28,7 @@ export const CARD_DEFAULTS = {
   cardPattern: 'snow',
   cardPatternColor: 'text',
   cardAmountColor: 'chip',
+  cardAmountSize: 11.5,
   cardColor: '#ef6c00',
   cardTextColor: '#ffffff',
   cardChipColor: '#d4a72c',
@@ -37,9 +38,9 @@ export const CARD_DEFAULTS = {
   cardCode: '2412',
   cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto.',
   cardBackTextSize: 3.4,
-  cardThickness: 1.0,
-  cardDepthFront: 0.6,
-  cardDepthBack: 0.4,
+  cardThickness: 1.2,
+  cardDepthFront: 0.8,
+  cardDepthBack: 0.6,
   cardRecess: 0.2,
   cardEmboss: 0,
   cardFontMain: 'SpaceMono-Bold',
@@ -116,7 +117,7 @@ function snowflake(cx, cy, r, w) {
     const a = (k * Math.PI) / 3 + Math.PI / 2;
     const ux = Math.cos(a), uy = Math.sin(a);
     out.push(...stroke([[cx, cy], [cx + ux * r, cy + uy * r]], w, true));
-    if (r > 2) {
+    if (r > 1.9) {
       const m = 0.55 * r, l = 0.32 * r;
       for (const s of [-1, 1]) {
         const b = a + s * 0.8;
@@ -129,14 +130,24 @@ function snowflake(cx, cy, r, w) {
 
 // Spots for the pattern in mm (x, y, radius), in the open area right of the chip, between the
 // bank name and the greeting. Anything that comes too close to a text is left out.
-const SPOTS = [[37.5, 31.5, 2.6], [47.5, 37.2, 4.3], [59, 30.2, 3.1], [70.5, 36.4, 4.7], [80.2, 28.6, 2.5]];
+// One large and one small flake (or star) in the empty corner under the amount: [x from the right
+// edge, y, radius]. A flake that would touch a text shrinks until it fits, and is left out below 2 mm.
+const SPOTS = [[12.6, 14.8, 6.2], [5.8, 6.2, 3]];
 
-/** The pattern as separate pieces; a flake or star that would touch a text is left out whole. */
+/** The pattern as separate pieces. */
 function patternPaths(kind, keep) {
   const W = CARD_W, H = CARD_H;
-  const pieces = kind === 'snow' ? SPOTS.map(([x, y, r]) => snowflake(x, y, r, r > 3 ? 0.7 : 0.6))
-    : kind === 'stars' ? SPOTS.map(([x, y, r]) => translate(charmPaths('star', r * 1.7), x, y)) : null;
-  if (pieces) return union(pieces.filter((p) => !intersect(p, keep).length).flat());
+  const shape = (x, y, r) => (kind === 'snow' ? snowflake(x, y, r, r > 3 ? 0.7 : 0.6) : translate(charmPaths('star', r * 1.7), x, y));
+  if (kind === 'snow' || kind === 'stars') {
+    const out = [];
+    for (const [dx, y, r0] of SPOTS) {
+      for (let r = r0; r >= 2; r -= 0.25) {
+        const p = shape(W - dx, y, r);
+        if (!intersect(p, keep).length) { out.push(...p); break; }
+      }
+    }
+    return union(out);
+  }
   if (kind === 'band') {
     const top = [], bot = [];
     for (let i = 0; i <= 48; i++) {
@@ -195,15 +206,20 @@ export function buildCard(fonts, input) {
   const warnings = [];
   const up = (s) => (S.cardUpper ? s.toLocaleUpperCase('sv-SE') : s);
   // Front and back colours may meet in the middle of a thin card; nothing needs to lie between.
+  // Layers, from the plate up (1,2 mm card): the back's colours 0-0,6 mm (0-0,4 under the front's
+  // colours), the front's colours 0,4-1,0 mm, and the card's own colour alone in the top layer.
+  // Each colour is 0,6 mm thick where it shows, enough to cover the card's colour behind it. Under
+  // a front colour there is always 0,4 mm of card or back colour, so it does not show through
+  // the back.
   const T = Math.max(0.6, S.cardThickness);
-  const df = Math.min(S.cardDepthFront, S.cardBack ? T - 0.2 : T);
-  const db = S.cardBack ? Math.min(S.cardDepthBack, T - df) : 0;
+  const df = Math.max(0.2, Math.min(S.cardDepthFront, S.cardBack ? T - 0.4 : T));
+  const db = S.cardBack ? Math.max(0.2, Math.min(S.cardDepthBack, T - 0.4)) : 0;
   // The colours sit a layer below the card's face, so ironing the topmost surface only touches
   // the card's own colour: ironing several colours side by side leaves the borders rough.
   const emb = Math.max(0, S.cardEmboss);
   const recess = emb > 0 ? 0 : Math.max(0, Math.min(S.cardRecess, df - 0.2));
   const thinnest = Math.min(df - recess, db || Infinity);
-  if (thinnest < 0.39) warnings.push(`Färgerna blir bara ${thinnest.toFixed(1).replace('.', ',')} mm tjocka. Ljusa färger kan då skimra av kortets färg; 0,4 mm brukar räcka.`);
+  if (thinnest < 0.59) warnings.push(`Färgerna blir bara ${thinnest.toFixed(1).replace('.', ',')} mm tjocka. Ljusa färger kan då skimra av kortets färg; 0,6 mm brukar täcka.`);
   const card = roundedRect(0, 0, W, H, CORNER);
 
   // ---- front ----
@@ -234,18 +250,21 @@ export function buildCard(fonts, input) {
   if (greeting.cap && greeting.cap < 3) warnings.push(`Hälsningen blev bara ${greeting.cap.toFixed(1).replace('.', ',')} mm hög för att få plats. Korta texten eller välj en smalare font.`);
 
   // The amount, bottom right.
-  const amount = textLine(fonts.bank, fillTemplate(S.cardAmountFormat, S), 9, W - 6, 4.8, { align: 'right', maxW: 40 });
+  // The amount, large, right of the chip.
+  const amount = textLine(fonts.bank, fillTemplate(S.cardAmountFormat, S), S.cardAmountSize, W - 6, 24, { align: 'right', maxW: W - 6 - 31, maxH: 18 });
   (byColor[S.cardAmountColor] || text).push(...amount.paths);
 
   // Valid thru, and who it is from.
-  const leftEnd = (amount.b ? amount.b.minX : W - 6) - 3;
-  const vl = textLine(fonts.bank, up(S.cardValidLabel), 2.6, 8, 10.9, { maxW: 28 });
+  // Valid thru, and who it is from, each on a row of its own. Bold and at least 3 mm high: thinner
+  // strokes than about 0,5 mm do not come out clearly from a 0,4 mm nozzle.
+  const vl = textLine(fonts.bank, up(S.cardValidLabel), 3.0, 8, 10.9, { maxW: 34 });
   text.push(...vl.paths);
-  const vd = textLine(fonts.main, S.cardValid, 3.2, vl.b ? vl.b.maxX + 2 : 8, 10.9, { maxW: Math.max(4, leftEnd - (vl.b ? vl.b.maxX + 2 : 8)) });
+  const vx = vl.b ? vl.b.maxX + 2.2 : 8;
+  const vd = textLine(fonts.main, S.cardValid, 3.6, vx, 10.9, { maxW: Math.max(4, W - 8 - vx) });
   text.push(...vd.paths);
-  const from = textLine(fonts.main, up(fillTemplate(S.cardFrom, S)), 3.3, 8, 4.8, { maxW: Math.max(6, leftEnd - 8) });
+  const from = textLine(fonts.bank, up(fillTemplate(S.cardFrom, S)), 3.8, 8, 4.4, { maxW: W - 16 });
   text.push(...from.paths);
-  if (from.cap && from.cap < 2.3) warnings.push(`Avsändaren blev bara ${from.cap.toFixed(1).replace('.', ',')} mm hög för att få plats bredvid beloppet. Korta texten.`);
+  if (from.cap && from.cap < 3) warnings.push(`Avsändaren blev bara ${from.cap.toFixed(1).replace('.', ',')} mm hög för att få plats. Korta texten.`);
 
   // The pattern. Flakes and stars keep well clear of the texts; the wave runs behind them with a thin
   // outline in the card's colour, as if the text were printed on top of it.
@@ -331,15 +350,24 @@ export function buildCard(fonts, input) {
     const p = intersect(paths, card);
     if (p.length && z1 > z0) parts.push({ name, role: 'card', color, paths: p, z0, z1, face });
   };
-  if (db > 0) add('Kort, baksida', S.cardColor, diff(card, backAll), 0, db, 'back');
-  add('Kort', S.cardColor, card, db, zt - df, db > 0 ? null : 'back');
-  add('Kort, framsida', S.cardColor, diff(card, frontAll), zt - df, zt, 'front');
-  add('Text', S.cardTextColor, front.text, zt - df, zt - recess + emb, 'front');
-  add('Chip', S.cardChipColor, front.chip, zt - df, zt - recess, 'front');
-  add('Detaljer', S.cardDetailColor, front.detail, zt - df, zt - recess, 'front');
+  const zf = zt - df; // where the front's colours start
+  const deep = db > zf; // the back's colours reach past it where the front has none
+  const backUnder = (paths) => (deep ? intersect(paths, frontAll) : paths); // 0..min(db, zf)
+  const backFree = (paths) => (deep ? diff(paths, frontAll) : []); // 0..db
   if (db > 0) {
-    add('Baksida, text och fält', S.cardTextColor, back.text, 0, db, 'back');
-    add('Baksida, remsa och signatur', S.cardDetailColor, back.detail, 0, db, 'back');
+    add('Kort, baksida', S.cardColor, diff(card, backAll), 0, Math.min(db, zf), 'back');
+    if (deep) add('Kort', S.cardColor, diff(card, union([...frontAll, ...diff(backAll, frontAll)])), zf, db, null);
+  }
+  add('Kort', S.cardColor, card, Math.max(db, 0), zf, db > 0 ? null : 'back');
+  add('Kort, framsida', S.cardColor, diff(card, frontAll), Math.max(zf, db), zt, 'front');
+  add('Text', S.cardTextColor, front.text, zf, zt - recess + emb, 'front');
+  add('Chip', S.cardChipColor, front.chip, zf, zt - recess, 'front');
+  add('Detaljer', S.cardDetailColor, front.detail, zf, zt - recess, 'front');
+  if (db > 0) {
+    add('Baksida, text och fält', S.cardTextColor, backFree(back.text), 0, db, 'back');
+    add('Baksida, text och fält', S.cardTextColor, backUnder(back.text), 0, Math.min(db, zf), 'back');
+    add('Baksida, remsa och signatur', S.cardDetailColor, backFree(back.detail), 0, db, 'back');
+    add('Baksida, remsa och signatur', S.cardDetailColor, backUnder(back.detail), 0, Math.min(db, zf), 'back');
   }
   // The card is centred on the origin, like a tag.
   const shift = (p) => translate(p, -W / 2, -H / 2);

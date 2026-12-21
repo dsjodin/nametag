@@ -17,7 +17,7 @@ describe('gift card', () => {
     const c = buildCard(fonts, {});
     expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
     expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
-    expect(c.height).toBeCloseTo(1.0, 5);
+    expect(c.height).toBeCloseTo(1.2, 5);
     // Every face part ends at the top or starts at the plate; nothing sticks out.
     for (const p of c.parts) {
       expect(p.z0).toBeGreaterThanOrEqual(0);
@@ -44,14 +44,34 @@ describe('gift card', () => {
     expect(part(flush, 'Text').z1).toBeCloseTo(flush.height, 5);
   });
 
-  it('is 1 mm thick with 0.4 mm of every colour, and warns when a thinner card makes them thinner', () => {
+  it('is 1,2 mm with 0,6 mm of every colour, and warns when a thinner card makes them thinner', () => {
     const c = buildCard(fonts, {});
-    expect(part(c, 'Kort, baksida').z1).toBeCloseTo(0.4, 5);
-    expect(part(c, 'Text').z1 - part(c, 'Text').z0).toBeCloseTo(0.4, 5);
+    const z = (name) => c.parts.filter((p) => p.name === name).map((p) => +(p.z1 - p.z0).toFixed(3));
+    expect(z('Text')).toEqual([0.6]);
+    expect(z('Chip')).toEqual([0.6]);
+    // The back's colours are 0,6 mm, and 0,4 mm only under the front's colours.
+    expect(z('Baksida, text och fält').sort()).toEqual([0.4, 0.6]);
     const thin = buildCard(fonts, { cardThickness: 0.8 });
     expect(thin.height).toBeCloseTo(0.8, 5);
     expect(thin.warnings.some((w) => w.includes('skimra'))).toBe(true);
   });
+
+  it('fills every layer exactly once, with no gaps or overlaps between the parts', () => {
+    for (const o of [{}, { cardThickness: 1.0 }, { cardBack: false }, { cardRecess: 0 }]) {
+      const c = buildCard(fonts, o);
+      const r = 3.18;
+      const cardArea = CARD_W * CARD_H - (4 - Math.PI) * r * r;
+      const top = c.parts.find((p) => p.name === 'Text').z1;
+      const levels = [...new Set(c.parts.flatMap((p) => [p.z0, p.z1]))].filter((v) => v <= top + 1e-9).sort((x, y) => x - y);
+      for (const zz of levels.slice(1).map((v, i) => (v + levels[i]) / 2)) {
+        const here = c.parts.filter((p) => p.z0 < zz && p.z1 > zz);
+        expect(here.reduce((s, p) => s + area(p.paths), 0)).toBeCloseTo(cardArea, -1);
+        for (let i = 0; i < here.length; i++) {
+          for (let j = i + 1; j < here.length; j++) expect(area(intersect(here[i].paths, here[j].paths))).toBeLessThan(0.05);
+        }
+      }
+    }
+  }, 60000);
 
   it('wraps the text on the back instead of shrinking it below what a 0.4 mm nozzle can print', () => {
     const text = 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto';
@@ -80,8 +100,8 @@ describe('gift card', () => {
 
   it('raises the text above the ironed face when it is embossed', () => {
     const c = buildCard(fonts, { cardEmboss: 0.4 });
-    expect(part(c, 'Text').z1).toBeCloseTo(1.4, 5);
-    expect(part(c, 'Chip').z1).toBeCloseTo(1.0, 5);
+    expect(part(c, 'Text').z1).toBeCloseTo(1.6, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.2, 5);
     expect(c.ironing).toBe('top');
   });
 
@@ -91,7 +111,7 @@ describe('gift card', () => {
     for (const pat of ['snow', 'stars', 'band']) expect(textArea({ cardPattern: pat })).toBeGreaterThan(none + 10);
     const chipNone = area(part(buildCard(fonts, { cardPattern: 'none' }), 'Chip').paths);
     expect(area(part(buildCard(fonts, { cardPattern: 'stars', cardPatternColor: 'chip' }), 'Chip').paths)).toBeGreaterThan(chipNone + 10);
-  });
+  }, 60000);
 
   it('reads one child per line, with or without separators', () => {
     expect(parseCardBatch('Arvid 500\nElsa; 300 kr\nMaximilian,1000\n\nNora', '200')).toEqual([

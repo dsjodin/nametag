@@ -23,10 +23,10 @@ Gränssnittet är byggt för datorn och går i sex steg: Text, Font, Stil och fo
 
 Fliken *Julkort* (växla överst i menyn) gör ett kort i bankkortsformat, 85,6 × 54 mm, som julklapp när pengarna förs över via Swish eller banken:
 
-- **Framsidan**: egen bank med logga (stjärna, gran eller hjärta), kortets namn, chip med linjer, kontaktlös-symbol, hälsningen där kortnumret brukar stå, giltighet, avsändaren och beloppet. Mönster med snöflingor, stjärnor eller en våg.
+- **Framsidan**: egen bank med logga (stjärna, gran eller hjärta), kortets namn, chip med linjer, kontaktlös-symbol, beloppet stort bredvid chipet (inställbar höjd), hälsningen där kortnumret brukar stå, giltighet och avsändaren i fet stil. Mönster: en stor och en liten snöflinga (eller stjärna) i hörnet under beloppet, som krymper om texten når dit, eller en våg.
 - **Baksidan**: magnetremsa, signaturfält med namnet i skrivstil, en ruta med kod och upp till tre rader text. Baksidan är spegelvänd i filen och läses rätt när kortet vänds.
 - **Texter med mallar**: `{namn}` och `{belopp}` fylls i. *Kort till flera barn* tar ett barn per rad (`Arvid 500`) och lägger alla kort på så få plattor som möjligt.
-- **Utskrift**: framsidan uppåt, 1,0 mm tjockt (0,8 mm går också). Färgerna är 0,4 mm tjocka, på baksidan i de två första lagren och på framsidan ett lager (0,2 mm) under ytan, så strykningen (ironing) bara tar kortets egen färg: att stryka flera färger bredvid varandra ger ojämna, oskarpa kanter. 3MF-filen sätter `ironing_type = topmost` på kortet. Texten kan också läggas i nivå eller präglas över ytan, och då stryks alla toppytor. Fyra färger: kortet, text, chip och detaljer.
+- **Utskrift**: framsidan uppåt, 1,2 mm tjockt. Varje färg är 0,6 mm tjock där den syns, så att den täcker kortets färg: baksidans färger i de tre första lagren (två under framsidans färger), framsidans färger 0,4–1,0 mm, och översta lagret (0,2 mm) har bara kortets egen färg. Då tar strykningen (ironing) bara kortets färg, och 3MF-filen ber om `ironing_type = topmost` med koncentriskt mönster, som följer textens kanter i stället för att stanna och börja vid dem. Texten kan också läggas i nivå eller präglas över ytan, och då stryks alla toppytor. Fyra färger: kortet, text, chip och detaljer.
 - **Baksidans text** radbryts automatiskt och är 3,4 mm hög som standard. Den krymper bara om det inte får plats, och aldrig under 3 mm, eftersom den skrivs i första lagret.
 - Inga riktiga bankers namn eller loggor följer med.
 

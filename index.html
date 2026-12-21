@@ -444,6 +444,9 @@
           <button type="button" value="text">Som texten</button>
           <button type="button" value="chip">Som chipet</button>
         </div>
+        <label class="field">Beloppets höjd <output></output>
+          <input id="cardAmountSize" type="range" data-key="cardAmountSize" min="6" max="16" step="0.5" data-unit="mm" />
+        </label>
         <h3>Logga</h3>
         <div class="seg" data-key="cardLogo">
           <button type="button" value="star">Stjärna</button>
@@ -464,10 +467,10 @@
           <button type="button" value="detail">Som detaljerna</button>
         </div>
         <h3>Fonter</h3>
-        <label class="field">Hälsning, giltighet och avsändare
+        <label class="field">Hälsning och datum
           <select id="cardFontMain" data-key="cardFontMain" class="wide"></select>
         </label>
-        <label class="field">Bank, belopp och liten text
+        <label class="field">Bank, belopp, avsändare och liten text
           <select id="cardFontBank" data-key="cardFontBank" class="wide"></select>
         </label>
         <label class="field">Signatur på baksidan
@@ -502,7 +505,7 @@
         <details class="more">
           <summary>Fler inställningar</summary>
           <label class="field">Färgdjup på framsidan <output></output>
-            <input id="cardDepthFront" type="range" data-key="cardDepthFront" min="0.4" max="1" step="0.2" data-unit="mm" />
+            <input id="cardDepthFront" type="range" data-key="cardDepthFront" min="0.4" max="1.2" step="0.2" data-unit="mm" />
           </label>
           <label class="field">Färgdjup på baksidan <output></output>
             <input id="cardDepthBack" type="range" data-key="cardDepthBack" min="0.2" max="1" step="0.2" data-unit="mm" />
@@ -513,7 +516,7 @@
           <label class="field">Präglad text, höjd över ytan (0: ingen) <output></output>
             <input id="cardEmboss" type="range" data-key="cardEmboss" min="0" max="0.8" step="0.2" data-unit="mm" />
           </label>
-          <p class="note">Färgdjupet på framsidan räknas från ytan och inkluderar lagret under ytan. Färgerna bör vara minst 0,4 mm tjocka för att inte skimra av kortets färg. Med präglad text stryks alla toppytor.</p>
+          <p class="note">Färgdjupet på framsidan räknas från ytan och inkluderar lagret under ytan. Färgerna bör vara minst 0,6 mm tjocka för att täcka kortets färg. Där framsidan inte har någon färg går baksidans färger djupare. Med präglad text stryks alla toppytor.</p>
         </details>
         <div class="buttons">
           <button type="button" class="primary" id="dlCardPanel">Ladda ner 3MF</button>
