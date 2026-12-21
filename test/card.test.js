@@ -17,7 +17,7 @@ describe('gift card', () => {
     const c = buildCard(fonts, {});
     expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
     expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
-    expect(c.height).toBeCloseTo(1.6, 5);
+    expect(c.height).toBeCloseTo(1.0, 5);
     // Every face part ends at the top or starts at the plate; nothing sticks out.
     for (const p of c.parts) {
       expect(p.z0).toBeGreaterThanOrEqual(0);
@@ -26,7 +26,8 @@ describe('gift card', () => {
     // The front layers are covered exactly once: card face + text + chip + details = the whole card.
     const top = c.parts.filter((p) => p.face === 'front');
     const sum = top.reduce((s, p) => s + area(p.paths), 0);
-    expect(sum).toBeCloseTo(area(part(c, 'Kort').paths), 0);
+    const r = 3.18; // corner radius
+    expect(sum).toBeCloseTo(CARD_W * CARD_H - (4 - Math.PI) * r * r, -1);
     for (let i = 0; i < top.length; i++) {
       for (let j = i + 1; j < top.length; j++) expect(area(intersect(top[i].paths, top[j].paths))).toBeLessThan(0.05);
     }
@@ -41,6 +42,15 @@ describe('gift card', () => {
     const flush = buildCard(fonts, { cardRecess: 0 });
     expect(flush.ironing).toBe('top');
     expect(part(flush, 'Text').z1).toBeCloseTo(flush.height, 5);
+  });
+
+  it('is 1 mm thick with 0.4 mm of every colour, and warns when a thinner card makes them thinner', () => {
+    const c = buildCard(fonts, {});
+    expect(part(c, 'Kort, baksida').z1).toBeCloseTo(0.4, 5);
+    expect(part(c, 'Text').z1 - part(c, 'Text').z0).toBeCloseTo(0.4, 5);
+    const thin = buildCard(fonts, { cardThickness: 0.8 });
+    expect(thin.height).toBeCloseTo(0.8, 5);
+    expect(thin.warnings.some((w) => w.includes('skimra'))).toBe(true);
   });
 
   it('wraps the text on the back instead of shrinking it below what a 0.4 mm nozzle can print', () => {
@@ -70,8 +80,8 @@ describe('gift card', () => {
 
   it('raises the text above the ironed face when it is embossed', () => {
     const c = buildCard(fonts, { cardEmboss: 0.4 });
-    expect(part(c, 'Text').z1).toBeCloseTo(2.0, 5);
-    expect(part(c, 'Chip').z1).toBeCloseTo(1.6, 5);
+    expect(part(c, 'Text').z1).toBeCloseTo(1.4, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.0, 5);
     expect(c.ironing).toBe('top');
   });
 

@@ -37,9 +37,9 @@ export const CARD_DEFAULTS = {
   cardCode: '2412',
   cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto.',
   cardBackTextSize: 3.4,
-  cardThickness: 1.6,
-  cardDepthFront: 0.8,
-  cardDepthBack: 0.6,
+  cardThickness: 1.0,
+  cardDepthFront: 0.6,
+  cardDepthBack: 0.4,
   cardRecess: 0.2,
   cardEmboss: 0,
   cardFontMain: 'SpaceMono-Bold',
@@ -194,13 +194,16 @@ export function buildCard(fonts, input) {
   const W = CARD_W, H = CARD_H;
   const warnings = [];
   const up = (s) => (S.cardUpper ? s.toLocaleUpperCase('sv-SE') : s);
-  const T = Math.max(0.8, S.cardThickness);
-  const df = Math.min(S.cardDepthFront, T / 2);
-  const db = S.cardBack ? Math.min(S.cardDepthBack, T - df - 0.2) : 0;
+  // Front and back colours may meet in the middle of a thin card; nothing needs to lie between.
+  const T = Math.max(0.6, S.cardThickness);
+  const df = Math.min(S.cardDepthFront, S.cardBack ? T - 0.2 : T);
+  const db = S.cardBack ? Math.min(S.cardDepthBack, T - df) : 0;
   // The colours sit a layer below the card's face, so ironing the topmost surface only touches
   // the card's own colour: ironing several colours side by side leaves the borders rough.
   const emb = Math.max(0, S.cardEmboss);
   const recess = emb > 0 ? 0 : Math.max(0, Math.min(S.cardRecess, df - 0.2));
+  const thinnest = Math.min(df - recess, db || Infinity);
+  if (thinnest < 0.39) warnings.push(`Färgerna blir bara ${thinnest.toFixed(1).replace('.', ',')} mm tjocka. Ljusa färger kan då skimra av kortets färg; 0,4 mm brukar räcka.`);
   const card = roundedRect(0, 0, W, H, CORNER);
 
   // ---- front ----

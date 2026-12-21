@@ -497,12 +497,12 @@
         <h2>Utskrift</h2>
         <p class="lead">Skriv ut med framsidan uppåt och strykning (ironing) av översta ytan. Färgerna ligger ett lager under ytan, så bara kortets färg stryks och blir slät. 3MF-filen ber slicern om det för kortet.</p>
         <label class="field">Kortets tjocklek <output></output>
-          <input id="cardThickness" type="range" data-key="cardThickness" min="1" max="3" step="0.2" data-unit="mm" />
+          <input id="cardThickness" type="range" data-key="cardThickness" min="0.8" max="2.4" step="0.2" data-unit="mm" />
         </label>
         <details class="more">
           <summary>Fler inställningar</summary>
           <label class="field">Färgdjup på framsidan <output></output>
-            <input id="cardDepthFront" type="range" data-key="cardDepthFront" min="0.2" max="1" step="0.2" data-unit="mm" />
+            <input id="cardDepthFront" type="range" data-key="cardDepthFront" min="0.4" max="1" step="0.2" data-unit="mm" />
           </label>
           <label class="field">Färgdjup på baksidan <output></output>
             <input id="cardDepthBack" type="range" data-key="cardDepthBack" min="0.2" max="1" step="0.2" data-unit="mm" />
@@ -513,7 +513,7 @@
           <label class="field">Präglad text, höjd över ytan (0: ingen) <output></output>
             <input id="cardEmboss" type="range" data-key="cardEmboss" min="0" max="0.8" step="0.2" data-unit="mm" />
           </label>
-          <p class="note">Ljusa färger behöver minst 0,6 mm tjocklek för att inte skimra av kortets färg underifrån. Med präglad text stryks alla toppytor.</p>
+          <p class="note">Färgdjupet på framsidan räknas från ytan och inkluderar lagret under ytan. Färgerna bör vara minst 0,4 mm tjocka för att inte skimra av kortets färg. Med präglad text stryks alla toppytor.</p>
         </details>
         <div class="buttons">
           <button type="button" class="primary" id="dlCardPanel">Ladda ner 3MF</button>
