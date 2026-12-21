@@ -8,7 +8,7 @@ Gränssnittet är byggt för datorn och går i sex steg: Text, Font, Stil och fo
 
 - **Text**: en eller flera rader, ♥ och ★ som symboler, å/ä/ö, justering, teckenavstånd och radavstånd.
 - **Stilar**: färdiga stilmallar som bara ändrar formen (texten och fonten behålls): *Skrivstil med kontur* (mellanlagret som mörk kontur), *Lodrät* (staplade bokstäver), *Bricka* (kapselform med hål i brickan), *Bricka med kant* (rundad rektangel med upphöjd kant i textens färg), *Bagagelapp* (vågig kant, mindre andra rad), *Initial* (namnet lagt i en stor första bokstav, så stort det får plats och i den vinkel som ger mest plats) och *Med symbol* (hjärta, stjärna, måne, tass, ben eller löv efter namnet, i egen färg) och *Jul* (en tomteluva som vilar snett till vänster på första bokstaven utan att täcka texten: mörkröd luva, vit kant i en båge och en vit tofs som hänger i luvans spets, fri från kanten, med inställbar storlek, lutning och placering i sidled; fungerar med ögla, glaskrok och klips och hänger rakt). Alla delar går också att ställa in var för sig.
-- **Fonter**: 15 fonter (skrivstil, feta och lekfulla) som är inbakade i själva appen, så att inget behöver hämtas från nätet eller som separata filer. Varje font ligger i en egen del av paketet och laddas först när den behövs. Det går också att ladda upp en egen TTF/OTF/WOFF.
+- **Fonter**: 19 fonter (skrivstil, feta, lekfulla och raka) som är inbakade i själva appen, så att inget behöver hämtas från nätet eller som separata filer. Varje font ligger i en egen del av paketet och laddas först när den behövs. Det går också att ladda upp en egen TTF/OTF/WOFF.
 - **Storlek**: anges som versalhöjd i mm eller som textens totala bredd.
 - **Lager**: bas med kant runt texten, valfritt mellanlager och text överst. Varje lager har egen färg och höjd, och texten kan få en färg per rad.
 - **Ögla i jämvikt**: appen räknar ut tyngdpunkten för hela 3D-volymen och lägger öglan på linjen genom den. Med öglan upptill hänger taggen vågrätt, med vänster eller höger hänger den lodrätt. Hålet håller bara avstånd till texten, inte till baskanten, så det kan sjunka ner i kanten och fliken blir kort. Övergången mellan flik och tagg rundas (inställbart). Vyn *Hänger* visar hur den kommer att hänga.
@@ -18,6 +18,16 @@ Gränssnittet är byggt för datorn och går i sex steg: Text, Font, Stil och fo
   - *På kanten*: klämman byggs in i taggen rakt under tyngdpunkten, och taggen står upprätt på kanten som en skylt.
   - Glasets godstjocklek, grepp, klämmans djup och benens tjocklek går att ställa in.
 - **Export**: 3MF med ett objekt per tagg och en del per färg (Bambu Studio, OrcaSlicer, PrusaSlicer). I Bambu Studio och OrcaSlicer får delarna namn (Bas, Text …) och filament efter färg via `Metadata/model_settings.config`. Krokar och klips exporteras som en egen 3MF-fil (Bambu Studio och OrcaSlicer läser bara byggplattor ur sina egna projektfiler), så de kan läggas på en egen platta: öppna taggens fil, lägg till en platta, markera den och importera krokens fil. Varje fil är centrerad på plattan för vald skrivare (A1 mini, A1/P1/X1 eller H2D), och delas upp i flera filer om allt inte ryms. Vid batch med total bredd får alla namn samma bokstavshöjd, den som gör det längsta namnet så brett som valt (går att stänga av), STL per färg i en zip, och batch med många namn på en gång.
+
+## Julkort
+
+Fliken *Julkort* (växla överst i menyn) gör ett kort i bankkortsformat, 85,6 × 54 mm, som julklapp när pengarna förs över via Swish eller banken:
+
+- **Framsidan**: egen bank med logga (stjärna, gran eller hjärta), kortets namn, chip med linjer, kontaktlös-symbol, hälsningen där kortnumret brukar stå, giltighet, avsändaren och beloppet. Mönster med snöflingor, stjärnor eller en våg.
+- **Baksidan**: magnetremsa, signaturfält med namnet i skrivstil, en ruta med kod och upp till tre rader text. Baksidan är spegelvänd i filen och läses rätt när kortet vänds.
+- **Texter med mallar**: `{namn}` och `{belopp}` fylls i. *Kort till flera barn* tar ett barn per rad (`Arvid 500`) och lägger alla kort på så få plattor som möjligt.
+- **Utskrift**: framsidan uppåt. Färgerna ligger i nivå med ytan (inlagda 0,6 mm), så översta ytan kan strykas (ironing). 3MF-filen sätter `ironing_type = top` på kortet. Texten kan också präglas en bit över ytan. Fyra färger: kortet, text, chip och detaljer.
+- Inga riktiga bankers namn eller loggor följer med.
 
 ## Kom igång utan installation
 
@@ -65,6 +75,7 @@ En utskrift har inte helt jämn densitet (väggar och topplager är solida, insi
 | `src/geom/tag.js` | Lager, öglans placering, glaskrok och slits |
 | `src/geom/styles.js` | Brickformer, upphöjd kant och initialen med namnet i |
 | `src/geom/charms.js` | Symbolerna efter namnet |
+| `src/geom/card.js` | Julkortet: fram- och baksida, mönster och lager |
 | `src/geom/mesh.js` | Extrudering till vattentäta trianglar |
 | `src/export/export.js` | 3MF och STL |
 | `src/viewer.js` | three.js-vy: utskrift, hänger och på glas |

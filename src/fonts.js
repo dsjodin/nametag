@@ -17,6 +17,10 @@ export const FONTS = [
   { id: 'Chewy-Regular', name: 'Chewy', kind: 'Lekfull' },
   { id: 'Sniglet-ExtraBold', name: 'Sniglet', kind: 'Lekfull' },
   { id: 'Righteous-Regular', name: 'Righteous', kind: 'Lekfull' },
+  { id: 'Barlow-Bold', name: 'Barlow Bold', kind: 'Rak' },
+  { id: 'Barlow-SemiBold', name: 'Barlow SemiBold', kind: 'Rak' },
+  { id: 'SpaceMono-Bold', name: 'Space Mono', kind: 'Rak' },
+  { id: 'ShareTechMono-Regular', name: 'Share Tech Mono', kind: 'Rak' },
 ];
 
 // The font files are bundled into the app itself (base64 inside JavaScript

@@ -60,7 +60,12 @@ export class FlatViewer {
     ctx.translate(ox, oy);
     ctx.scale(s, -s);
     if (hang) { ctx.translate(px, py); ctx.rotate(rot); ctx.translate(-px, -py); }
-    for (const p of tag.parts) {
+    const card = tag.kind === 'card';
+    const back = card && this.mode === 'back';
+    if (back) ctx.scale(-1, 1); // seen from behind
+    // A card shows one face: the parts that reach its top, or for the back those on the plate.
+    const parts = card ? tag.parts.filter((p) => (back ? p.z0 <= 0.01 : p.z1 >= tag.baseHeight - 0.01)) : tag.parts;
+    for (const p of parts) {
       if (p.role === 'hook' && !showHook) continue;
       ctx.save();
       ctx.translate(p.dx || 0, p.dy || 0);
@@ -76,11 +81,13 @@ export class FlatViewer {
       ctx.stroke();
       ctx.restore();
     }
-    // Centre of mass marker.
-    ctx.beginPath();
-    ctx.arc(tag.com.x, tag.com.y, 4 / s, 0, Math.PI * 2);
-    ctx.fillStyle = '#111';
-    ctx.fill();
+    // Centre of mass marker (not for a card, which lies flat).
+    if (!card) {
+      ctx.beginPath();
+      ctx.arc(tag.com.x, tag.com.y, 4 / s, 0, Math.PI * 2);
+      ctx.fillStyle = '#111';
+      ctx.fill();
+    }
     ctx.restore();
 
     if (hang) {

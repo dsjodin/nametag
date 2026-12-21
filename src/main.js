@@ -1,4 +1,5 @@
 import { DEFAULTS, buildTag } from './geom/tag.js';
+import { CARD_DEFAULTS, buildCard, parseCardBatch } from './geom/card.js';
 import { tagMeshes } from './geom/mesh.js';
 import { PLATES, layoutPlates } from './export/layout.js';
 import { build3MF, buildSTL, zipFiles, safeName } from './export/export.js';
@@ -9,12 +10,16 @@ import { FlatViewer } from './viewer2d.js';
 const STORE = 'namnbricka-v1';
 const PALETTE = ['#ffffff', '#1d1d1f', '#e53935', '#f06292', '#ff9800', '#fdd835', '#43a047', '#1f7a4d', '#26a69a', '#1e88e5', '#3949ab', '#8e6cd8', '#b0bec5'];
 
-let state = { ...DEFAULTS };
+// Everything the app remembers: the name tag's settings, the gift card's, and which one is shown.
+const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag' };
+let state = { ...ALL };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (saved) state = { ...DEFAULTS, ...saved };
+  if (saved) state = { ...ALL, ...saved };
 } catch { /* ignore */ }
 if (!FONTS.some((f) => f.id === state.font)) state.font = DEFAULTS.font;
+for (const k of ['cardFontMain', 'cardFontBank', 'cardFontSign']) if (!FONTS.some((f) => f.id === state[k])) state[k] = CARD_DEFAULTS[k];
+const isCard = () => state.product === 'card';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -33,6 +38,10 @@ try {
 let current = null;
 
 // ---------- bindings ----------
+for (const sel of document.querySelectorAll('select[data-key^=cardFont]')) {
+  sel.innerHTML = FONTS.map((f) => `<option value="${f.id}">${f.name} (${f.kind.toLowerCase()})</option>`).join('');
+}
+
 function lines() {
   return String(state.text || '').replace(/\|/g, '\n').split('\n').filter((l, i, a) => l.trim() || i < a.length - 1);
 }
@@ -71,6 +80,8 @@ function syncUI() {
     if (el.type === 'range') updateOutput(el);
   }
   for (const el of $$('[data-show]')) el.hidden = !testShow(el.dataset.show);
+  for (const el of $$('[data-product]')) el.hidden = el.dataset.product !== state.product;
+  if (currentTab.startsWith('card-') !== isCard()) showTab(firstTab());
   for (const el of $$('[data-color]')) renderSwatches(el);
   renderLineColors();
   renderFontGrid();
@@ -81,10 +92,12 @@ function syncUI() {
   $('#redo').disabled = !future.length;
   const vm = $('#viewMode');
   const hasLoop = state.glassMode === 'hook' || (state.glassMode === 'none' && state.loopEnabled);
+  $('button[value=print]', vm).textContent = isCard() ? 'Framsida' : 'Utskrift';
   $('button[value=hang]', vm).disabled = !hasLoop || state.glassMode === 'stand' || state.glassMode === 'clip';
   $('button[value=glass]', vm).disabled = state.glassMode === 'none';
   let mode = viewer.mode;
-  if ((mode === 'hang' && $('button[value=hang]', vm).disabled) || (mode === 'glass' && $('button[value=glass]', vm).disabled)) mode = 'print';
+  if (isCard() ? mode !== 'back' : mode === 'back') mode = 'print';
+  else if ((mode === 'hang' && $('button[value=hang]', vm).disabled) || (mode === 'glass' && $('button[value=glass]', vm).disabled)) mode = 'print';
   for (const b of $$('button', vm)) b.classList.toggle('on', b.value === mode);
 }
 
@@ -109,7 +122,7 @@ function remember() {
 function restore(from, to) {
   if (!from.length) return;
   to.push(JSON.stringify(state));
-  state = { ...DEFAULTS, ...JSON.parse(from.pop()) };
+  state = { ...ALL, ...JSON.parse(from.pop()) };
   clearTimeout(burst); burst = null;
   save();
   gridKey = '';
@@ -289,17 +302,24 @@ $('#fontUpload').addEventListener('change', async (e) => {
 
 // ---------- steps ----------
 const TAB_STORE = 'namnbricka-tab';
+let currentTab = 'text';
+const lastTab = { tag: 'text', card: 'card-text' };
+try { Object.assign(lastTab, JSON.parse(localStorage.getItem(TAB_STORE + 's') || '{}')); } catch { /* ignore */ }
+function firstTab() {
+  const t = lastTab[state.product];
+  return $(`.tab[data-tab="${t}"]`) ? t : (isCard() ? 'card-text' : 'text');
+}
 function showTab(name) {
+  currentTab = name;
   for (const el of $$('.tab')) el.hidden = el.dataset.tab !== name;
   for (const b of $$('#rail [data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
   $('#panel').scrollTop = 0;
-  try { localStorage.setItem(TAB_STORE, name); } catch { /* ignore */ }
+  lastTab[name.startsWith('card') ? 'card' : 'tag'] = name;
+  try { localStorage.setItem(TAB_STORE + 's', JSON.stringify(lastTab)); } catch { /* ignore */ }
 }
 for (const b of $$('#rail [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 for (const b of $$('[data-goto]')) b.addEventListener('click', () => showTab(b.dataset.goto));
-let startTab = 'text';
-try { startTab = localStorage.getItem(TAB_STORE) || 'text'; } catch { /* ignore */ }
-showTab($(`.tab[data-tab="${startTab}"]`) ? startTab : 'text');
+showTab(firstTab());
 
 $('#viewMode').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -319,7 +339,7 @@ $('#reset').addEventListener('click', (e) => {
   delete btn.dataset.armed;
   btn.textContent = 'Återställ alla inställningar';
   remember();
-  state = { ...DEFAULTS };
+  state = { ...ALL, product: state.product };
   save();
   gridKey = '';
   syncUI();
@@ -338,13 +358,20 @@ function schedule() {
 async function rebuild() {
   const my = ++seq;
   try {
-    const font = await loadFont(state.font);
-    if (my !== seq) return;
-    const tag = buildTag(font, state);
+    let tag;
+    if (isCard()) {
+      const fonts = await cardFonts();
+      if (my !== seq) return;
+      tag = buildCard(fonts, state);
+    } else {
+      const font = await loadFont(state.font);
+      if (my !== seq) return;
+      tag = buildTag(font, state);
+    }
     const meshes = tag.empty ? [] : tagMeshes(tag);
     current = { tag, meshes };
     // Fall back to the print view when the current view does not apply.
-    if ((viewer.mode === 'hang' && !tag.loop) || (viewer.mode === 'glass' && !tag.hook && !tag.stand)) viewer.setMode('print');
+    if ((viewer.mode === 'hang' && !tag.loop) || (viewer.mode === 'glass' && !tag.hook && !tag.stand) || (viewer.mode === 'back' && tag.kind !== 'card')) viewer.setMode('print');
     viewer.setTag(tag, meshes);
     renderInfo(tag);
   } catch (err) {
@@ -356,6 +383,11 @@ async function rebuild() {
   }
 }
 
+async function cardFonts(S = state) {
+  const [main, bank, sign] = await Promise.all([loadFont(S.cardFontMain), loadFont(S.cardFontBank), loadFont(S.cardFontSign)]);
+  return { main, bank, sign };
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
@@ -365,6 +397,15 @@ function renderInfo(tag) {
   if (tag.empty) { el.innerHTML = `<span class="warn">${tag.warnings.join(' ')}</span>`; return; }
   const b = tag.bounds;
   const rows = [];
+  if (tag.kind === 'card') {
+    rows.push(`Mått <b>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(tag.height)} mm</b> · ca <b>${fmt(tag.stats.grams)} g</b> PLA`);
+    rows.push('Skriv ut med framsidan uppåt och strykning (ironing) av översta ytan. Baksidan ligger mot plattan.');
+    const used = new Set(tag.parts.map((p) => p.color.toLowerCase()));
+    rows.push(`${used.size} färger, en per filament`);
+    for (const w of tag.warnings) rows.push(`<span class="warn">${escapeHtml(w)}</span>`);
+    el.innerHTML = rows.join('<br>');
+    return;
+  }
   rows.push(`Mått <b>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(tag.height)} mm</b> · ca <b>${fmt(tag.stats.grams)} g</b> PLA`);
   if (state.sizeMode === 'width') rows.push(`Versalhöjd <b>${fmt(tag.capHeight)} mm</b>`);
   if (tag.loop) {
@@ -448,8 +489,33 @@ function plateFiles(base, objects) {
   return files;
 }
 
+// The card asks the slicer to iron its top (ironing_type is an object setting in Bambu Studio
+// and OrcaSlicer, read from the 3MF's model settings).
+const CARD_CONFIG = { ironing_type: 'top' };
+const cardFileName = (S = state) => safeName(`julkort ${S.cardName || ''}`.trim());
+function cardObject(card, S = state) {
+  return {
+    name: `Julkort ${S.cardName || ''}`.trim(),
+    meshes: tagMeshes(card).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })),
+    group: 'card',
+    config: CARD_CONFIG,
+  };
+}
+function cardFiles(base, objects) {
+  const plate = PLATES[state.printerPlate] || PLATES.bbl256;
+  const { items, plates } = layoutPlates(objects, plate, { separate: true });
+  const files = {};
+  plates.forEach((g, i) => { files[`${base}${plates.length > 1 ? `-${i + 1}` : ''}.3mf`] = build3MF(items.filter((it) => it.plate === i + 1)); });
+  return files;
+}
+
 $('#dl3mf').addEventListener('click', () => {
   if (!current || current.tag.empty) return;
+  if (current.tag.kind === 'card') {
+    const name = cardFileName();
+    download(cardFiles(name, [cardObject(current.tag)])[`${name}.3mf`], `${name}.3mf`, 'model/3mf');
+    return;
+  }
   const name = safeName(state.text);
   const files = plateFiles(name, objectsFor(name, current.meshes));
   const names = Object.keys(files);
@@ -459,12 +525,32 @@ $('#dl3mf').addEventListener('click', () => {
 
 $('#dl3mfPanel').addEventListener('click', () => $('#dl3mf').click());
 
+$('#dlCardPanel').addEventListener('click', () => $('#dl3mf').click());
+
 $('#dlStl').addEventListener('click', () => {
   if (!current || current.tag.empty) return;
-  const name = safeName(state.text);
+  const name = current.tag.kind === 'card' ? cardFileName() : safeName(state.text);
   const files = {};
   for (const m of current.meshes) files[`${name}-${safeName(m.name)}.stl`] = buildSTL([m.mesh]);
   download(zipFiles(files), `${name}-stl.zip`, 'application/zip');
+});
+
+$('#dlCardStl').addEventListener('click', () => $('#dlStl').click());
+
+$('#dlCardBatch').addEventListener('click', async () => {
+  const kids = parseCardBatch($('#cardBatch').value, state.cardAmount);
+  if (!kids.length) { toast('Skriv minst ett namn och ett belopp, ett barn per rad.'); return; }
+  const fonts = await cardFonts();
+  const files = {};
+  const all = [];
+  for (const k of kids) {
+    const S = { ...state, cardName: k.name, cardAmount: k.amount };
+    const obj = cardObject(buildCard(fonts, S), S);
+    Object.assign(files, Object.fromEntries(Object.entries(cardFiles(cardFileName(S), [obj])).map(([f, d]) => [`en-och-en/${f}`, d])));
+    all.push(obj);
+  }
+  Object.assign(files, cardFiles('alla-julkort', all));
+  download(zipFiles(files), 'julkort.zip', 'application/zip');
 });
 
 $('#dlBatch').addEventListener('click', async () => {

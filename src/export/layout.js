@@ -72,7 +72,7 @@ export function layoutPlates(objects, plate, { margin = 8, gap = 5, separate = f
     // separate: every plate becomes a file of its own, so each sits at the bed's origin.
     const [ox, oy] = separate ? [0, 0] : plateOrigin(p, count, plate);
     for (const q of on) {
-      items.push({ name: q.o.name, meshes: q.o.meshes, plate: p + 1, x: ox + q.x + sx - q.b.minX, y: oy + q.y + sy - q.b.minY });
+      items.push({ name: q.o.name, meshes: q.o.meshes, config: q.o.config, plate: p + 1, x: ox + q.x + sx - q.b.minX, y: oy + q.y + sy - q.b.minY });
     }
   }
   return { items, plates: plateNames.slice(0, count) };

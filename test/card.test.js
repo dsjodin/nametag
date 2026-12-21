@@ -1,0 +1,74 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import opentype from 'opentype.js';
+import { unzipSync, strFromU8 } from 'fflate';
+import { buildCard, parseCardBatch, fillTemplate, CARD_W, CARD_H } from '../src/geom/card.js';
+import { tagMeshes } from '../src/geom/mesh.js';
+import { build3MF } from '../src/export/export.js';
+import { bounds, intersect, pathArea } from '../src/geom/clip.js';
+
+const load = (f) => { const b = fs.readFileSync(`src/assets/fonts/${f}.ttf`); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const fonts = { main: load('SpaceMono-Bold'), bank: load('Barlow-Bold'), sign: load('Pacifico-Regular') };
+const area = (paths) => Math.abs(paths.reduce((s, p) => s + pathArea(p), 0));
+const part = (c, name) => c.parts.find((p) => p.name === name);
+
+describe('gift card', () => {
+  it('is a bank card in size, flat on both faces, with the colours inlaid', () => {
+    const c = buildCard(fonts, {});
+    expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
+    expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
+    expect(c.height).toBeCloseTo(1.4, 5);
+    // Every face part ends at the top or starts at the plate; nothing sticks out.
+    for (const p of c.parts) {
+      expect(p.z0).toBeGreaterThanOrEqual(0);
+      expect(p.z1).toBeLessThanOrEqual(c.height + 1e-9);
+    }
+    // The top layer is covered exactly once: card face + text + chip + details = the whole card.
+    const top = c.parts.filter((p) => p.z1 >= c.height - 1e-6 && p.z0 > 0.01);
+    const sum = top.reduce((s, p) => s + area(p.paths), 0);
+    expect(sum).toBeCloseTo(area(part(c, 'Kort').paths), 0);
+    for (let i = 0; i < top.length; i++) {
+      for (let j = i + 1; j < top.length; j++) expect(area(intersect(top[i].paths, top[j].paths))).toBeLessThan(0.05);
+    }
+    expect(c.warnings).toEqual([]);
+  });
+
+  it('mirrors the back, so it reads right when the card is turned over', () => {
+    const c = buildCard(fonts, {});
+    // Seen from behind the signature field is on the left; in print coordinates it is on the right.
+    const back = part(c, 'Baksida, text och fält');
+    const b = bounds(back.paths);
+    expect(b.maxX).toBeGreaterThan(CARD_W / 2 - 7);
+    const stripe = bounds(part(c, 'Baksida, remsa och signatur').paths);
+    expect(stripe.maxY).toBeGreaterThan(CARD_H / 2 - 6); // the magnetic stripe stays at the top
+  });
+
+  it('fills in the name and amount, and leaves the back out on request', () => {
+    expect(fillTemplate('God Jul {namn}, {belopp}:-', { cardName: 'Elsa', cardAmount: '300' })).toBe('God Jul Elsa, 300:-');
+    const c = buildCard(fonts, { cardBack: false });
+    expect(c.parts.some((p) => p.name.startsWith('Baksida'))).toBe(false);
+    expect(c.parts.every((p) => p.z0 > 0.01 || p.name === 'Kort')).toBe(true);
+  });
+
+  it('raises the text above the ironed face when it is embossed', () => {
+    const c = buildCard(fonts, { cardEmboss: 0.4 });
+    expect(part(c, 'Text').z1).toBeCloseTo(1.8, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.4, 5);
+  });
+
+  it('reads one child per line, with or without separators', () => {
+    expect(parseCardBatch('Arvid 500\nElsa; 300 kr\nMaximilian,1000\n\nNora', '200')).toEqual([
+      { name: 'Arvid', amount: '500' }, { name: 'Elsa', amount: '300' }, { name: 'Maximilian', amount: '1000' }, { name: 'Nora', amount: '200' },
+    ]);
+    expect(parseCardBatch('Anna Karin 1 000')).toEqual([{ name: 'Anna Karin', amount: '1000' }]);
+  });
+
+  it('asks the slicer to iron the card in the 3MF', () => {
+    const c = buildCard(fonts, {});
+    const meshes = tagMeshes(c).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh }));
+    const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes, config: { ironing_type: 'top' } }]));
+    const conf = strFromU8(z['Metadata/model_settings.config']);
+    expect(conf).toContain('<metadata key="ironing_type" value="top"/>');
+    expect(conf).toContain('value="Chip"');
+  });
+});

@@ -123,6 +123,7 @@ export class Viewer {
     com.position.set(tag.com.x, tag.com.y, tag.height + 0.4);
     com.renderOrder = 20;
     dot.material.depthTest = ring.material.depthTest = false;
+    com.visible = tag.kind !== 'card'; // a card lies flat; its balance does not matter
     this.comMarker = com;
     this.tagGroup.add(com);
     this.applyMode(false);
@@ -148,8 +149,9 @@ export class Viewer {
     let mode = this.mode;
     if (mode === 'hang' && !tag.loop) mode = 'print';
     if (mode === 'glass' && !(tag.hook || tag.stand)) mode = 'print';
+    if (mode === 'back' && tag.kind !== 'card') mode = 'print';
     this.activeMode = mode;
-    this.grid.visible = mode === 'print';
+    this.grid.visible = mode === 'print' || mode === 'back';
     const gt = tag.settings.glassThickness;
     if (mode === 'glass' && gt !== this.glassT) {
       this.scene.remove(this.glass);
@@ -165,6 +167,14 @@ export class Viewer {
       const rot = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
       M(this.tagGroup, rot);
       if (tag.hook) M(this.hookGroup, rot.clone().multiply(new THREE.Matrix4().makeTranslation(tag.hook.dx, tag.hook.dy, 0)));
+      this.target = new THREE.Vector3(0, 0, 0);
+    } else if (mode === 'back') {
+      // Turned over left to right, the way you turn a card to read its back.
+      const m = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
+        .multiply(new THREE.Matrix4().makeTranslation(0, 0, tag.height))
+        .multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      M(this.tagGroup, m);
+      this.hookGroup.visible = false;
       this.target = new THREE.Vector3(0, 0, 0);
     } else if (mode === 'hang') {
       this.addRingAndPlumb();
@@ -251,7 +261,7 @@ export class Viewer {
       target = new THREE.Vector3((minX + maxX) / 2, 0, -(minY + maxY) / 2);
     }
     let dir;
-    if (this.activeMode === 'print') dir = new THREE.Vector3(0, 0.95, 0.75);
+    if (this.activeMode === 'print' || this.activeMode === 'back') dir = new THREE.Vector3(0, tag.kind === 'card' ? 1.3 : 0.95, 0.75);
     else if (this.activeMode === 'hang') dir = new THREE.Vector3(0.12, 0.08, 1);
     else dir = new THREE.Vector3(0.9, 0.35, 0.75);
     const span = this.activeMode === 'hang'

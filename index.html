@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Namnbricka</title>
-  <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Det finns stilmallar som kontur, bricka, bagagelapp, initial och symboler. Export till 3MF och STL." />
+  <meta name="claude:search" content="Verktyg som skapar 3D-utskrivbara namnbrickor och nyckelringar i flera färger. Man skriver ett namn, väljer font, storlek och färger och ser taggen i 3D. Öglan placeras rakt ovanför tyngdpunkten så taggen hänger i jämvikt, och det finns en krok för dricksglas. Det finns stilmallar som kontur, bricka, bagagelapp, initial och symboler. Det finns också julkort som ser ut som bankkort, med hälsning och belopp. Export till 3MF och STL." />
   <link rel="stylesheet" href="./src/style.css" />
   <script>
     // Startup check: if the app has not started after a few seconds, show why on the page.
@@ -27,12 +27,20 @@
   <div class="app">
     <nav class="rail" id="rail" aria-label="Steg">
       <div class="brand">Namnbricka</div>
-      <button type="button" data-tab="text"><b>Text</b><span>Namn och storlek</span></button>
-      <button type="button" data-tab="font"><b>Font</b><span>Typsnitt</span></button>
-      <button type="button" data-tab="style"><b>Stil och form</b><span>Mallar, form, symbol</span></button>
-      <button type="button" data-tab="colors"><b>Färger och lager</b><span>Färg och höjd per lager</span></button>
-      <button type="button" data-tab="hang"><b>Upphängning</b><span>Ögla eller glas</span></button>
-      <button type="button" data-tab="export"><b>Exportera</b><span>Fil och många namn</span></button>
+      <div class="product seg" data-key="product">
+        <button type="button" value="tag">Namnbricka</button>
+        <button type="button" value="card">Julkort</button>
+      </div>
+      <button type="button" data-tab="text" data-product="tag"><b>Text</b><span>Namn och storlek</span></button>
+      <button type="button" data-tab="font" data-product="tag"><b>Font</b><span>Typsnitt</span></button>
+      <button type="button" data-tab="style" data-product="tag"><b>Stil och form</b><span>Mallar, form, symbol</span></button>
+      <button type="button" data-tab="colors" data-product="tag"><b>Färger och lager</b><span>Färg och höjd per lager</span></button>
+      <button type="button" data-tab="hang" data-product="tag"><b>Upphängning</b><span>Ögla eller glas</span></button>
+      <button type="button" data-tab="export" data-product="tag"><b>Exportera</b><span>Fil och många namn</span></button>
+      <button type="button" data-tab="card-text" data-product="card"><b>Texter</b><span>Namn, belopp, hälsning</span></button>
+      <button type="button" data-tab="card-look" data-product="card"><b>Utseende</b><span>Färger, mönster, fonter</span></button>
+      <button type="button" data-tab="card-back" data-product="card"><b>Baksida</b><span>Signatur och text</span></button>
+      <button type="button" data-tab="card-export" data-product="card"><b>Utskrift</b><span>Tjocklek, fil, flera barn</span></button>
     </nav>
 
     <aside class="panel" id="panel">
@@ -106,6 +114,7 @@
           <button type="button" value="Skrivstil">Skrivstil</button>
           <button type="button" value="Fet">Fet</button>
           <button type="button" value="Lekfull">Lekfull</button>
+          <button type="button" value="Rak">Rak</button>
         </div>
         <div id="fontGrid" class="font-grid"></div>
         <label class="upload" for="fontUpload">Ladda upp en egen font (TTF, OTF eller WOFF)</label>
@@ -397,6 +406,125 @@
         <button type="button" class="link" id="reset">Återställ alla inställningar</button>
         <p class="credits">Fonter: Google Fonts (SIL OFL / Apache 2.0).</p>
       </section>
+
+      <section class="tab" data-tab="card-text">
+        <h2>Julkort</h2>
+        <p class="lead">Ett kort som ser ut som ett bankkort, med hälsning och belopp. Skriv <code>{namn}</code> och <code>{belopp}</code> i texterna så fylls de i, även när du gör kort till flera barn.</p>
+        <div class="pair">
+          <label class="field">Namn<input type="text" id="cardName" data-key="cardName" /></label>
+          <label class="field">Belopp<input type="text" id="cardAmount" data-key="cardAmount" inputmode="numeric" /></label>
+        </div>
+        <label class="field">Hälsning, där kortnumret brukar stå<input type="text" id="cardGreeting" data-key="cardGreeting" /></label>
+        <label class="field">Från, där kortinnehavaren brukar stå<input type="text" id="cardFrom" data-key="cardFrom" /></label>
+        <label class="field">Belopp på kortet<input type="text" id="cardAmountFormat" data-key="cardAmountFormat" /></label>
+        <div class="pair">
+          <label class="field">Bankens namn<input type="text" id="cardBank" data-key="cardBank" /></label>
+          <label class="field">Kortets namn<input type="text" id="cardLabel" data-key="cardLabel" /></label>
+        </div>
+        <div class="pair">
+          <label class="field">Giltighet, text<input type="text" id="cardValidLabel" data-key="cardValidLabel" /></label>
+          <label class="field">Giltig till<input type="text" id="cardValid" data-key="cardValid" /></label>
+        </div>
+        <label class="check"><input type="checkbox" id="cardUpper" data-key="cardUpper" /> Versaler, som på ett riktigt kort</label>
+        <p class="note">Hitta på en egen bank. Riktiga bankers namn och loggor är deras varumärken och följer inte med här.</p>
+        <button type="button" class="next" data-goto="card-look">Nästa: Utseende</button>
+      </section>
+
+      <section class="tab" data-tab="card-look" hidden>
+        <h2>Utseende</h2>
+        <p class="lead">Kortet använder fyra färger, en per plats i AMS:en. Mönster och belopp får en av dem.</p>
+        <div class="layer">
+          <div class="layer-head"><span>Kortet</span><span class="swatches" data-color="cardColor"></span></div>
+          <div class="layer-head sub"><span>Text och symboler</span><span class="swatches" data-color="cardTextColor"></span></div>
+          <div class="layer-head sub"><span>Chip</span><span class="swatches" data-color="cardChipColor"></span></div>
+          <div class="layer-head sub"><span>Detaljer: chipets linjer, magnetremsa, signatur</span><span class="swatches" data-color="cardDetailColor"></span></div>
+        </div>
+        <h3>Beloppets färg</h3>
+        <div class="seg" data-key="cardAmountColor">
+          <button type="button" value="text">Som texten</button>
+          <button type="button" value="chip">Som chipet</button>
+        </div>
+        <h3>Logga</h3>
+        <div class="seg" data-key="cardLogo">
+          <button type="button" value="star">Stjärna</button>
+          <button type="button" value="tree">Gran</button>
+          <button type="button" value="heart">Hjärta</button>
+          <button type="button" value="none">Ingen</button>
+        </div>
+        <h3>Mönster</h3>
+        <div class="seg" data-key="cardPattern">
+          <button type="button" value="snow">Snöflingor</button>
+          <button type="button" value="stars">Stjärnor</button>
+          <button type="button" value="band">Våg</button>
+          <button type="button" value="none">Inget</button>
+        </div>
+        <div class="seg" data-key="cardPatternColor" data-show="cardPattern!=none">
+          <button type="button" value="text">Som texten</button>
+          <button type="button" value="chip">Som chipet</button>
+          <button type="button" value="detail">Som detaljerna</button>
+        </div>
+        <h3>Fonter</h3>
+        <label class="field">Hälsning, giltighet och avsändare
+          <select id="cardFontMain" data-key="cardFontMain" class="wide"></select>
+        </label>
+        <label class="field">Bank, belopp och liten text
+          <select id="cardFontBank" data-key="cardFontBank" class="wide"></select>
+        </label>
+        <label class="field">Signatur på baksidan
+          <select id="cardFontSign" data-key="cardFontSign" class="wide"></select>
+        </label>
+        <button type="button" class="next" data-goto="card-back">Nästa: Baksida</button>
+      </section>
+
+      <section class="tab" data-tab="card-back" hidden>
+        <h2>Baksida</h2>
+        <p class="lead">Baksidan skrivs i de första lagren mot plattan: magnetremsa, ett signaturfält med namnet och en kort text. Den visas spegelvänd i slicern men läses rätt när kortet vänds.</p>
+        <label class="check"><input type="checkbox" id="cardBack" data-key="cardBack" /> Tryck på baksidan</label>
+        <div data-show="cardBack">
+          <label class="field">Signatur<input type="text" id="cardSign" data-key="cardSign" /></label>
+          <label class="field">Kod i rutan bredvid (tom ruta: ingen ruta)<input type="text" id="cardCode" data-key="cardCode" /></label>
+          <label class="field">Text, högst tre rader</label>
+          <textarea id="cardBackText" data-key="cardBackText" rows="3"></textarea>
+        </div>
+        <button type="button" class="next" data-goto="card-export">Nästa: Utskrift</button>
+      </section>
+
+      <section class="tab" data-tab="card-export" hidden>
+        <h2>Utskrift</h2>
+        <p class="lead">Skriv ut med framsidan uppåt och slå på strykning (ironing) av översta ytan, så blir framsidan slät. 3MF-filen ber slicern om det för kortet.</p>
+        <label class="field">Kortets tjocklek <output></output>
+          <input id="cardThickness" type="range" data-key="cardThickness" min="1" max="3" step="0.2" data-unit="mm" />
+        </label>
+        <details class="more">
+          <summary>Fler inställningar</summary>
+          <label class="field">Färgdjup på framsidan <output></output>
+            <input id="cardDepthFront" type="range" data-key="cardDepthFront" min="0.2" max="1" step="0.2" data-unit="mm" />
+          </label>
+          <label class="field">Färgdjup på baksidan <output></output>
+            <input id="cardDepthBack" type="range" data-key="cardDepthBack" min="0.2" max="1" step="0.2" data-unit="mm" />
+          </label>
+          <label class="field">Präglad text, höjd över ytan (0: i nivå) <output></output>
+            <input id="cardEmboss" type="range" data-key="cardEmboss" min="0" max="0.8" step="0.2" data-unit="mm" />
+          </label>
+          <p class="note">Ljusa färger behöver minst 0,6 mm för att inte skimra av kortets färg underifrån.</p>
+        </details>
+        <div class="buttons">
+          <button type="button" class="primary" id="dlCardPanel">Ladda ner 3MF</button>
+          <button type="button" id="dlCardStl">STL per färg (zip)</button>
+        </div>
+        <label class="field">Skrivare, storlek på byggplattan
+          <select data-key="printerPlate">
+            <option value="a1mini">Bambu A1 mini (180 × 180)</option>
+            <option value="bbl256">Bambu A1, P1, X1 (256 × 256)</option>
+            <option value="h2d">Bambu H2D (350 × 320)</option>
+          </select>
+        </label>
+
+        <h3>Kort till flera barn</h3>
+        <p class="note">Ett barn per rad: namn och belopp. Övriga texter, färger och fonter är desamma som ovan.</p>
+        <textarea id="cardBatch" rows="5" placeholder="Arvid 500&#10;Elsa 500&#10;Maximilian 1000"></textarea>
+        <button type="button" id="dlCardBatch">Skapa alla kort (zip med 3MF)</button>
+      </section>
     </aside>
 
     <main class="stage">
@@ -409,8 +537,9 @@
         <div class="toolbar">
           <div class="seg" id="viewMode">
             <button type="button" value="print">Utskrift</button>
-            <button type="button" value="hang">Hänger</button>
-            <button type="button" value="glass">På glas</button>
+            <button type="button" value="hang" data-product="tag">Hänger</button>
+            <button type="button" value="glass" data-product="tag">På glas</button>
+            <button type="button" value="back" data-product="card">Baksida</button>
           </div>
           <button type="button" id="fit" class="ghost">Centrera vy</button>
         </div>

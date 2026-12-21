@@ -6,7 +6,8 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const f = (v) => (Math.round(v * 10000) / 10000).toString();
 
 /**
- * items: [{ name, meshes: [{ name, color, mesh }], x, y, plate }]
+ * items: [{ name, meshes: [{ name, color, mesh }], x, y, plate, config }]
+ * config (optional) holds object settings for Bambu Studio and OrcaSlicer, such as { ironing_type: 'top' }.
  * Each item becomes one object made of components, so slicers keep the parts
  * together and let you assign a filament per part. plateNames (optional) lists the build plates
  * for Bambu Studio and OrcaSlicer; item.plate (1-based) says which plate an item is on.
@@ -47,7 +48,8 @@ export function build3MF(items, plateNames = null) {
       compIds.map((c) => `<component objectid="${c}"/>`).join('') + '</components></object>',
     );
     itemIds.push(pid);
-    settings.push(`<object id="${pid}"><metadata key="name" value="${esc(item.name)}"/><metadata key="extruder" value="1"/>${parts.join('')}</object>`);
+    const conf = Object.entries(item.config || {}).map(([k, v]) => `<metadata key="${esc(k)}" value="${esc(v)}"/>`).join('');
+    settings.push(`<object id="${pid}"><metadata key="name" value="${esc(item.name)}"/><metadata key="extruder" value="1"/>${conf}${parts.join('')}</object>`);
     build.push(`<item objectid="${pid}" transform="1 0 0 0 1 0 0 0 1 ${f(item.x || 0)} ${f(item.y || 0)} 0"/>`);
   }
   const mats = colors.map((c, i) => `<base name="Färg ${i + 1}" displaycolor="#${c}"/>`).join('');
