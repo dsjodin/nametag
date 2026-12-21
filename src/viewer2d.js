@@ -64,7 +64,7 @@ export class FlatViewer {
     const back = card && this.mode === 'back';
     if (back) ctx.scale(-1, 1); // seen from behind
     // A card shows one face: the parts that reach its top, or for the back those on the plate.
-    const parts = card ? tag.parts.filter((p) => (back ? p.z0 <= 0.01 : p.z1 >= tag.baseHeight - 0.01)) : tag.parts;
+    const parts = card ? tag.parts.filter((p) => p.face === (back ? 'back' : 'front')) : tag.parts;
     for (const p of parts) {
       if (p.role === 'hook' && !showHook) continue;
       ctx.save();

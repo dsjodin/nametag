@@ -17,20 +17,38 @@ describe('gift card', () => {
     const c = buildCard(fonts, {});
     expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
     expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
-    expect(c.height).toBeCloseTo(1.4, 5);
+    expect(c.height).toBeCloseTo(1.6, 5);
     // Every face part ends at the top or starts at the plate; nothing sticks out.
     for (const p of c.parts) {
       expect(p.z0).toBeGreaterThanOrEqual(0);
       expect(p.z1).toBeLessThanOrEqual(c.height + 1e-9);
     }
-    // The top layer is covered exactly once: card face + text + chip + details = the whole card.
-    const top = c.parts.filter((p) => p.z1 >= c.height - 1e-6 && p.z0 > 0.01);
+    // The front layers are covered exactly once: card face + text + chip + details = the whole card.
+    const top = c.parts.filter((p) => p.face === 'front');
     const sum = top.reduce((s, p) => s + area(p.paths), 0);
     expect(sum).toBeCloseTo(area(part(c, 'Kort').paths), 0);
     for (let i = 0; i < top.length; i++) {
       for (let j = i + 1; j < top.length; j++) expect(area(intersect(top[i].paths, top[j].paths))).toBeLessThan(0.05);
     }
     expect(c.warnings).toEqual([]);
+  });
+
+  it('sinks the colours a layer below the face, so ironing only touches the card colour', () => {
+    const c = buildCard(fonts, {});
+    expect(c.ironing).toBe('topmost');
+    for (const n of ['Text', 'Chip', 'Detaljer']) expect(part(c, n).z1).toBeCloseTo(c.height - 0.2, 5);
+    expect(part(c, 'Kort, framsida').z1).toBeCloseTo(c.height, 5);
+    const flush = buildCard(fonts, { cardRecess: 0 });
+    expect(flush.ironing).toBe('top');
+    expect(part(flush, 'Text').z1).toBeCloseTo(flush.height, 5);
+  });
+
+  it('wraps the text on the back instead of shrinking it below what a 0.4 mm nozzle can print', () => {
+    const text = 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto';
+    const c = buildCard(fonts, { cardBackText: text });
+    expect(c.warnings).toEqual([]);
+    const long = buildCard(fonts, { cardBackText: `${text} ${text} ${text} ${text}` });
+    expect(long.warnings.some((w) => w.includes('baksidan'))).toBe(true);
   });
 
   it('mirrors the back, so it reads right when the card is turned over', () => {
@@ -52,8 +70,9 @@ describe('gift card', () => {
 
   it('raises the text above the ironed face when it is embossed', () => {
     const c = buildCard(fonts, { cardEmboss: 0.4 });
-    expect(part(c, 'Text').z1).toBeCloseTo(1.8, 5);
-    expect(part(c, 'Chip').z1).toBeCloseTo(1.4, 5);
+    expect(part(c, 'Text').z1).toBeCloseTo(2.0, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.6, 5);
+    expect(c.ironing).toBe('top');
   });
 
   it('draws each pattern, in the colour chosen for it', () => {
@@ -74,9 +93,9 @@ describe('gift card', () => {
   it('asks the slicer to iron the card in the 3MF', () => {
     const c = buildCard(fonts, {});
     const meshes = tagMeshes(c).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh }));
-    const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes, config: { ironing_type: 'top' } }]));
+    const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes, config: { ironing_type: c.ironing } }]));
     const conf = strFromU8(z['Metadata/model_settings.config']);
-    expect(conf).toContain('<metadata key="ironing_type" value="top"/>');
+    expect(conf).toContain('<metadata key="ironing_type" value="topmost"/>');
     expect(conf).toContain('value="Chip"');
   });
 });

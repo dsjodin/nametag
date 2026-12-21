@@ -15,6 +15,8 @@ const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag' };
 let state = { ...ALL };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  // Cards saved before the colours were sunk below the face get the new thickness and depth.
+  if (saved && saved.cardRecess === undefined) { delete saved.cardThickness; delete saved.cardDepthFront; }
   if (saved) state = { ...ALL, ...saved };
 } catch { /* ignore */ }
 if (!FONTS.some((f) => f.id === state.font)) state.font = DEFAULTS.font;
@@ -399,7 +401,9 @@ function renderInfo(tag) {
   const rows = [];
   if (tag.kind === 'card') {
     rows.push(`Mått <b>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(tag.height)} mm</b> · ca <b>${fmt(tag.stats.grams)} g</b> PLA`);
-    rows.push('Skriv ut med framsidan uppåt och strykning (ironing) av översta ytan. Baksidan ligger mot plattan.');
+    rows.push(tag.ironing === 'topmost'
+      ? `Skriv ut med framsidan uppåt. Färgerna ligger ${fmt(tag.recess)} mm under ytan, så strykningen (ironing, översta ytan) tar bara kortets färg.`
+      : 'Skriv ut med framsidan uppåt och strykning (ironing) av alla toppytor.');
     const used = new Set(tag.parts.map((p) => p.color.toLowerCase()));
     rows.push(`${used.size} färger, en per filament`);
     for (const w of tag.warnings) rows.push(`<span class="warn">${escapeHtml(w)}</span>`);
@@ -490,15 +494,15 @@ function plateFiles(base, objects) {
 }
 
 // The card asks the slicer to iron its top (ironing_type is an object setting in Bambu Studio
-// and OrcaSlicer, read from the 3MF's model settings).
-const CARD_CONFIG = { ironing_type: 'top' };
+// and OrcaSlicer, read from the 3MF's model settings): the topmost surface only, the card's own
+// colour, when the colours are sunk below the face.
 const cardFileName = (S = state) => safeName(`julkort ${S.cardName || ''}`.trim());
 function cardObject(card, S = state) {
   return {
     name: `Julkort ${S.cardName || ''}`.trim(),
     meshes: tagMeshes(card).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })),
     group: 'card',
-    config: CARD_CONFIG,
+    config: { ironing_type: card.ironing },
   };
 }
 function cardFiles(base, objects) {

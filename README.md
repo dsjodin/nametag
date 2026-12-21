@@ -26,7 +26,8 @@ Fliken *Julkort* (växla överst i menyn) gör ett kort i bankkortsformat, 85,6 
 - **Framsidan**: egen bank med logga (stjärna, gran eller hjärta), kortets namn, chip med linjer, kontaktlös-symbol, hälsningen där kortnumret brukar stå, giltighet, avsändaren och beloppet. Mönster med snöflingor, stjärnor eller en våg.
 - **Baksidan**: magnetremsa, signaturfält med namnet i skrivstil, en ruta med kod och upp till tre rader text. Baksidan är spegelvänd i filen och läses rätt när kortet vänds.
 - **Texter med mallar**: `{namn}` och `{belopp}` fylls i. *Kort till flera barn* tar ett barn per rad (`Arvid 500`) och lägger alla kort på så få plattor som möjligt.
-- **Utskrift**: framsidan uppåt. Färgerna ligger i nivå med ytan (inlagda 0,6 mm), så översta ytan kan strykas (ironing). 3MF-filen sätter `ironing_type = top` på kortet. Texten kan också präglas en bit över ytan. Fyra färger: kortet, text, chip och detaljer.
+- **Utskrift**: framsidan uppåt, 1,6 mm tjockt. Färgerna är inlagda 0,8 mm och ligger ett lager (0,2 mm) under ytan, så strykningen (ironing) bara tar kortets egen färg: att stryka flera färger bredvid varandra ger ojämna, oskarpa kanter. 3MF-filen sätter `ironing_type = topmost` på kortet. Texten kan också läggas i nivå eller präglas över ytan, och då stryks alla toppytor. Fyra färger: kortet, text, chip och detaljer.
+- **Baksidans text** radbryts automatiskt och är 3,4 mm hög som standard. Den krymper bara om det inte får plats, och aldrig under 3 mm, eftersom den skrivs i första lagret.
 - Inga riktiga bankers namn eller loggor följer med.
 
 ## Kom igång utan installation

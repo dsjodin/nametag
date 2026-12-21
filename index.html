@@ -483,15 +483,19 @@
         <div data-show="cardBack">
           <label class="field">Signatur<input type="text" id="cardSign" data-key="cardSign" /></label>
           <label class="field">Kod i rutan bredvid (tom ruta: ingen ruta)<input type="text" id="cardCode" data-key="cardCode" /></label>
-          <label class="field">Text, högst tre rader</label>
+          <label class="field">Text, radbryts automatiskt</label>
           <textarea id="cardBackText" data-key="cardBackText" rows="3"></textarea>
+          <label class="field">Textstorlek <output></output>
+            <input id="cardBackTextSize" type="range" data-key="cardBackTextSize" min="3" max="5" step="0.2" data-unit="mm" />
+          </label>
+          <p class="note">Baksidan skrivs i första lagret mot plattan. Med 0,4 mm munstycke behöver texten vara minst 3 mm hög för att gå att läsa.</p>
         </div>
         <button type="button" class="next" data-goto="card-export">Nästa: Utskrift</button>
       </section>
 
       <section class="tab" data-tab="card-export" hidden>
         <h2>Utskrift</h2>
-        <p class="lead">Skriv ut med framsidan uppåt och slå på strykning (ironing) av översta ytan, så blir framsidan slät. 3MF-filen ber slicern om det för kortet.</p>
+        <p class="lead">Skriv ut med framsidan uppåt och strykning (ironing) av översta ytan. Färgerna ligger ett lager under ytan, så bara kortets färg stryks och blir slät. 3MF-filen ber slicern om det för kortet.</p>
         <label class="field">Kortets tjocklek <output></output>
           <input id="cardThickness" type="range" data-key="cardThickness" min="1" max="3" step="0.2" data-unit="mm" />
         </label>
@@ -503,10 +507,13 @@
           <label class="field">Färgdjup på baksidan <output></output>
             <input id="cardDepthBack" type="range" data-key="cardDepthBack" min="0.2" max="1" step="0.2" data-unit="mm" />
           </label>
-          <label class="field">Präglad text, höjd över ytan (0: i nivå) <output></output>
+          <label class="field">Färgerna under ytan (0: i nivå, då stryks alla färger) <output></output>
+            <input id="cardRecess" type="range" data-key="cardRecess" min="0" max="0.4" step="0.2" data-unit="mm" />
+          </label>
+          <label class="field">Präglad text, höjd över ytan (0: ingen) <output></output>
             <input id="cardEmboss" type="range" data-key="cardEmboss" min="0" max="0.8" step="0.2" data-unit="mm" />
           </label>
-          <p class="note">Ljusa färger behöver minst 0,6 mm för att inte skimra av kortets färg underifrån.</p>
+          <p class="note">Ljusa färger behöver minst 0,6 mm tjocklek för att inte skimra av kortets färg underifrån. Med präglad text stryks alla toppytor.</p>
         </details>
         <div class="buttons">
           <button type="button" class="primary" id="dlCardPanel">Ladda ner 3MF</button>

@@ -35,10 +35,12 @@ export const CARD_DEFAULTS = {
   cardBack: true,
   cardSign: '{namn}',
   cardCode: '2412',
-  cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna har förts över via Swish.',
-  cardThickness: 1.4,
-  cardDepthFront: 0.6,
+  cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto.',
+  cardBackTextSize: 3.4,
+  cardThickness: 1.6,
+  cardDepthFront: 0.8,
   cardDepthBack: 0.6,
+  cardRecess: 0.2,
   cardEmboss: 0,
   cardFontMain: 'SpaceMono-Bold',
   cardFontBank: 'Barlow-Bold',
@@ -64,6 +66,32 @@ function textLine(font, txt, cap, x, y, { align = 'left', maxW = Infinity, maxH 
   const dx = align === 'left' ? x - b.minX : align === 'right' ? x - b.maxX : x - (b.minX + b.maxX) / 2;
   paths = translate(paths, dx, y);
   return { paths, cap, b: bounds(paths) };
+}
+
+const measure = (font, s, cap) => (s.trim() ? bounds(layoutText(font, { lines: [s], capHeight: cap }).all).w : 0);
+
+/**
+ * Break paragraphs into lines no wider than widthOf(lineIndex), at most maxLines.
+ * Returns the lines, or null when the text does not fit.
+ */
+function wrap(font, paragraphs, cap, widthOf, maxLines) {
+  const out = [];
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) continue;
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (measure(font, next, cap) <= widthOf(out.length)) { cur = next; continue; }
+      if (!cur) return null; // one word is wider than the line
+      out.push(cur);
+      cur = w;
+      if (measure(font, cur, cap) > widthOf(out.length)) return null;
+    }
+    out.push(cur);
+    if (out.length > maxLines) return null;
+  }
+  return out;
 }
 
 function tree(h) {
@@ -169,6 +197,10 @@ export function buildCard(fonts, input) {
   const T = Math.max(0.8, S.cardThickness);
   const df = Math.min(S.cardDepthFront, T / 2);
   const db = S.cardBack ? Math.min(S.cardDepthBack, T - df - 0.2) : 0;
+  // The colours sit a layer below the card's face, so ironing the topmost surface only touches
+  // the card's own colour: ironing several colours side by side leaves the borders rough.
+  const emb = Math.max(0, S.cardEmboss);
+  const recess = emb > 0 ? 0 : Math.max(0, Math.min(S.cardRecess, df - 0.2));
   const card = roundedRect(0, 0, W, H, CORNER);
 
   // ---- front ----
@@ -204,7 +236,7 @@ export function buildCard(fonts, input) {
 
   // Valid thru, and who it is from.
   const leftEnd = (amount.b ? amount.b.minX : W - 6) - 3;
-  const vl = textLine(fonts.bank, up(S.cardValidLabel), 2.3, 8, 10.9, { maxW: 26 });
+  const vl = textLine(fonts.bank, up(S.cardValidLabel), 2.6, 8, 10.9, { maxW: 28 });
   text.push(...vl.paths);
   const vd = textLine(fonts.main, S.cardValid, 3.2, vl.b ? vl.b.maxX + 2 : 8, 10.9, { maxW: Math.max(4, leftEnd - (vl.b ? vl.b.maxX + 2 : 8)) });
   text.push(...vd.paths);
@@ -232,26 +264,55 @@ export function buildCard(fonts, input) {
   const back = { text: [], detail: [], base: [] };
   if (S.cardBack) {
     back.detail.push(...rect(-1, H - 15.8, W + 1, H - 5.5)); // magnetic stripe
-    const field = rect(6, 23.6, 58, 32.6);
+    const fy0 = 28.4, fy1 = 36.8; // signature field, just under the stripe
+    const field = rect(6, fy0, 58, fy1);
     const sign = textLine(fonts.sign, fillTemplate(S.cardSign, S), 4.6, 9, 0, { maxW: 46, maxH: 7.2 });
     let signPaths = [];
-    if (sign.b) signPaths = translate(sign.paths, 0, 28.1 - (sign.b.minY + sign.b.maxY) / 2);
+    if (sign.b) signPaths = translate(sign.paths, 0, (fy0 + fy1) / 2 - (sign.b.minY + sign.b.maxY) / 2);
     back.text.push(...diff(field, signPaths));
     back.detail.push(...signPaths);
     if (String(S.cardCode || '').trim()) {
-      const box = rect(60.5, 23.6, 74, 32.6);
-      const code = textLine(fonts.main, S.cardCode, 3.4, 67.25, 26.4, { align: 'center', maxW: 11.5 });
+      const box = rect(60.5, fy0, 74, fy1);
+      const code = textLine(fonts.main, S.cardCode, 3.6, 67.25, (fy0 + fy1) / 2 - 1.8, { align: 'center', maxW: 11.5 });
       back.text.push(...diff(box, code.paths));
       back.detail.push(...code.paths);
     }
-    String(S.cardBackText || '').split('\n').slice(0, 3).forEach((ln, i) => {
-      back.text.push(...textLine(fonts.bank, fillTemplate(ln, S), 2.4, 6, 17.6 - i * 4.4, { maxW: W - 12 }).paths);
-    });
-    const bl = logoAt(S.cardLogo, 4.2, 0, 0);
-    const bn = textLine(fonts.bank, S.cardBank, 3, W - 6, 5, { align: 'right', maxW: 40 });
+    // The bank, bottom right.
+    const bl = logoAt(S.cardLogo, 5, 0, 0);
+    const bn = textLine(fonts.bank, S.cardBank, 4, W - 6, 4, { align: 'right', maxW: 44 });
+    let bankLeft = W;
     if (bn.b) {
       back.text.push(...bn.paths);
-      if (bl.w) back.text.push(...translate(bl.paths, bn.b.minX - 1.4 - bl.w, 4.4));
+      bankLeft = bn.b.minX;
+      if (bl.w) {
+        back.text.push(...translate(bl.paths, bn.b.minX - 1.6 - bl.w, 3.6));
+        bankLeft -= 1.6 + bl.w;
+      }
+    }
+    // The text, wrapped onto as many lines as fit between the field and the bottom edge. It
+    // keeps its size and wraps instead of shrinking; it only gets smaller (down to 3 mm, still
+    // readable from a 0.4 mm nozzle) when there are too many words.
+    const paras = String(S.cardBackText || '').split('\n').map((l) => fillTemplate(l, S).trim()).filter(Boolean);
+    if (paras.length) {
+      const top = fy0 - 2;
+      const bankTop = bn.b ? bn.b.maxY + 1.2 : 0;
+      let laid = null, cap = Math.max(2, S.cardBackTextSize);
+      for (let c = cap; c >= Math.min(cap, 3) - 1e-9 && !laid; c -= 0.2) {
+        const step = c * 1.55;
+        const base = (i) => top - c - i * step;
+        const maxLines = Math.max(1, Math.floor((top - c - 2.2) / step) + 1);
+        // A line that would run into the bank name ends before it.
+        const widthOf = (i) => (base(i) - 0.35 * c < bankTop ? bankLeft - 4 - 6 : W - 12);
+        const lines = wrap(fonts.bank, paras, c, widthOf, maxLines);
+        if (lines) laid = { lines, c, base, widthOf };
+      }
+      if (laid) {
+        laid.lines.forEach((ln, i) => back.text.push(...textLine(fonts.bank, ln, laid.c, 6, laid.base(i), { maxW: laid.widthOf(i) }).paths));
+        if (laid.c < cap - 0.05 && laid.c < 3.15) warnings.push(`Texten på baksidan fick krympas till ${laid.c.toFixed(1).replace('.', ',')} mm för att få plats.`);
+      } else {
+        paras.slice(0, 3).forEach((ln, i) => back.text.push(...textLine(fonts.bank, ln, 3, 6, top - 3 - i * 4.6, { maxW: (i === 2 ? bankLeft - 4 : W - 6) - 6 }).paths));
+        warnings.push('Texten på baksidan är för lång och blir för liten för att läsas. Korta den.');
+      }
     }
     back.text = mirror(diff(union(back.text), union(back.detail)));
     back.detail = mirror(intersect(union(back.detail), card));
@@ -260,22 +321,22 @@ export function buildCard(fonts, input) {
   // ---- parts ----
   const parts = [];
   const zt = T;
-  const emb = Math.max(0, S.cardEmboss);
   const frontAll = union([...front.text, ...front.chip, ...front.detail]);
   const backAll = union([...back.text, ...back.detail]);
-  const add = (name, color, paths, z0, z1) => {
+  // face: which side of the card a part shows on (null: inside).
+  const add = (name, color, paths, z0, z1, face) => {
     const p = intersect(paths, card);
-    if (p.length && z1 > z0) parts.push({ name, role: 'card', color, paths: p, z0, z1 });
+    if (p.length && z1 > z0) parts.push({ name, role: 'card', color, paths: p, z0, z1, face });
   };
-  if (db > 0) add('Kort, baksida', S.cardColor, diff(card, backAll), 0, db);
-  add('Kort', S.cardColor, card, db, zt - df);
-  add('Kort, framsida', S.cardColor, diff(card, frontAll), zt - df, zt);
-  add('Text', S.cardTextColor, front.text, zt - df, zt + emb);
-  add('Chip', S.cardChipColor, front.chip, zt - df, zt);
-  add('Detaljer', S.cardDetailColor, front.detail, zt - df, zt);
+  if (db > 0) add('Kort, baksida', S.cardColor, diff(card, backAll), 0, db, 'back');
+  add('Kort', S.cardColor, card, db, zt - df, db > 0 ? null : 'back');
+  add('Kort, framsida', S.cardColor, diff(card, frontAll), zt - df, zt, 'front');
+  add('Text', S.cardTextColor, front.text, zt - df, zt - recess + emb, 'front');
+  add('Chip', S.cardChipColor, front.chip, zt - df, zt - recess, 'front');
+  add('Detaljer', S.cardDetailColor, front.detail, zt - df, zt - recess, 'front');
   if (db > 0) {
-    add('Baksida, text och fält', S.cardTextColor, back.text, 0, db);
-    add('Baksida, remsa och signatur', S.cardDetailColor, back.detail, 0, db);
+    add('Baksida, text och fält', S.cardTextColor, back.text, 0, db, 'back');
+    add('Baksida, remsa och signatur', S.cardDetailColor, back.detail, 0, db, 'back');
   }
   // The card is centred on the origin, like a tag.
   const shift = (p) => translate(p, -W / 2, -H / 2);
@@ -286,6 +347,9 @@ export function buildCard(fonts, input) {
   const b = bounds(parts.flatMap((p) => p.paths));
   return {
     kind: 'card',
+    // Ironing: only the card's face when the colours are sunk below it; otherwise every top.
+    ironing: recess > 0 ? 'topmost' : 'top',
+    recess,
     settings: S,
     parts,
     com: { x: 0, y: 0 },
