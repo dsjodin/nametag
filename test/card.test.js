@@ -17,7 +17,7 @@ describe('gift card', () => {
     const c = buildCard(fonts, {});
     expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
     expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
-    expect(c.height).toBeCloseTo(1.2, 5);
+    expect(c.height).toBeCloseTo(1.4, 5);
     // Every face part ends at the top or starts at the plate; nothing sticks out.
     for (const p of c.parts) {
       expect(p.z0).toBeGreaterThanOrEqual(0);
@@ -44,13 +44,18 @@ describe('gift card', () => {
     expect(part(flush, 'Text').z1).toBeCloseTo(flush.height, 5);
   });
 
-  it('is 1,2 mm with 0,6 mm of every colour, and warns when a thinner card makes them thinner', () => {
+  it('is 1,4 mm with 0,6 mm of every colour and nothing stacked, and warns when thinner', () => {
     const c = buildCard(fonts, {});
     const z = (name) => c.parts.filter((p) => p.name === name).map((p) => +(p.z1 - p.z0).toFixed(3));
     expect(z('Text')).toEqual([0.6]);
     expect(z('Chip')).toEqual([0.6]);
-    // The back's colours are 0,6 mm, and 0,4 mm only under the front's colours.
-    expect(z('Baksida, text och fält').sort()).toEqual([0.4, 0.6]);
+    // The back's colours are 0,6 mm everywhere and end where the front's colours begin.
+    expect(z('Baksida, text och fält')).toEqual([0.6]);
+    const back = c.parts.filter((p) => p.face === 'back' && p.name !== 'Kort, baksida');
+    const front = c.parts.filter((p) => p.face === 'front' && p.name !== 'Kort, framsida');
+    expect(Math.max(...back.map((p) => p.z1))).toBeLessThanOrEqual(Math.min(...front.map((p) => p.z0)) + 1e-9);
+    expect(buildCard(fonts, {}).warnings).toEqual([]);
+    expect(buildCard(fonts, { cardThickness: 1.2 }).warnings.some((w) => w.includes('skimra'))).toBe(true);
     const thin = buildCard(fonts, { cardThickness: 0.8 });
     expect(thin.height).toBeCloseTo(0.8, 5);
     expect(thin.warnings.some((w) => w.includes('skimra'))).toBe(true);
@@ -100,8 +105,8 @@ describe('gift card', () => {
 
   it('raises the text above the ironed face when it is embossed', () => {
     const c = buildCard(fonts, { cardEmboss: 0.4 });
-    expect(part(c, 'Text').z1).toBeCloseTo(1.6, 5);
-    expect(part(c, 'Chip').z1).toBeCloseTo(1.2, 5);
+    expect(part(c, 'Text').z1).toBeCloseTo(1.8, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.4, 5);
     expect(c.ironing).toBe('top');
   });
 

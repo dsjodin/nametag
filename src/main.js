@@ -11,7 +11,7 @@ const STORE = 'namnbricka-v1';
 const PALETTE = ['#ffffff', '#1d1d1f', '#e53935', '#f06292', '#ff9800', '#fdd835', '#43a047', '#1f7a4d', '#26a69a', '#1e88e5', '#3949ab', '#8e6cd8', '#b0bec5'];
 
 // Everything the app remembers: the name tag's settings, the gift card's, and which one is shown.
-const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag', cardV: 3 };
+const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag', cardV: 4 };
 let state = { ...ALL };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');

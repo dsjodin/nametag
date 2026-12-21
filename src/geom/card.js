@@ -38,7 +38,7 @@ export const CARD_DEFAULTS = {
   cardCode: '2412',
   cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto.',
   cardBackTextSize: 3.4,
-  cardThickness: 1.2,
+  cardThickness: 1.4,
   cardDepthFront: 0.8,
   cardDepthBack: 0.6,
   cardRecess: 0.2,
@@ -205,21 +205,21 @@ export function buildCard(fonts, input) {
   const W = CARD_W, H = CARD_H;
   const warnings = [];
   const up = (s) => (S.cardUpper ? s.toLocaleUpperCase('sv-SE') : s);
-  // Front and back colours may meet in the middle of a thin card; nothing needs to lie between.
-  // Layers, from the plate up (1,2 mm card): the back's colours 0-0,6 mm (0-0,4 under the front's
-  // colours), the front's colours 0,4-1,0 mm, and the card's own colour alone in the top layer.
-  // Each colour is 0,6 mm thick where it shows, enough to cover the card's colour behind it. Under
-  // a front colour there is always 0,4 mm of card or back colour, so it does not show through
-  // the back.
+  // Layers, from the plate up (1,4 mm card): the back's colours 0-0,6 mm, the front's colours
+  // 0,6-1,2 mm, and the card's own colour alone in the top layer. The two sides never overlap, so
+  // every colour is 0,6 mm thick where it shows and has at least 0,6 mm of other material behind
+  // it: with less, a light colour shows through to the other side (white text on the front shines
+  // through 0,4 mm of orange on the back).
   const T = Math.max(0.6, S.cardThickness);
-  const df = Math.max(0.2, Math.min(S.cardDepthFront, S.cardBack ? T - 0.4 : T));
-  const db = S.cardBack ? Math.max(0.2, Math.min(S.cardDepthBack, T - 0.4)) : 0;
+  const db = S.cardBack ? Math.max(0.2, Math.min(S.cardDepthBack, T - 0.6)) : 0;
+  const df = Math.max(0.2, Math.min(S.cardDepthFront, T - db));
   // The colours sit a layer below the card's face, so ironing the topmost surface only touches
   // the card's own colour: ironing several colours side by side leaves the borders rough.
   const emb = Math.max(0, S.cardEmboss);
   const recess = emb > 0 ? 0 : Math.max(0, Math.min(S.cardRecess, df - 0.2));
-  const thinnest = Math.min(df - recess, db || Infinity);
-  if (thinnest < 0.59) warnings.push(`Färgerna blir bara ${thinnest.toFixed(1).replace('.', ',')} mm tjocka. Ljusa färger kan då skimra av kortets färg; 0,6 mm brukar täcka.`);
+  // The thinnest colour, and the thinnest material behind a front colour (seen from the back).
+  const thinnest = Math.min(df - recess, db || Infinity, T - df);
+  if (thinnest < 0.59) warnings.push(`Färgerna, eller materialet bakom dem, blir bara ${thinnest.toFixed(1).replace('.', ',')} mm tjocka. Ljusa färger kan då skimra igenom; 0,6 mm brukar täcka. Gör kortet tjockare (1,4 mm).`);
   const card = roundedRect(0, 0, W, H, CORNER);
 
   // ---- front ----
