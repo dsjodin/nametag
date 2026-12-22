@@ -503,7 +503,7 @@ function cardObject(card, S = state) {
     meshes: tagMeshes(card).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })),
     group: 'card',
     // Concentric ironing follows the edges of the texts instead of stopping and starting at them.
-    config: { ironing_type: card.ironing, ironing_pattern: 'concentric' },
+    config: { ironing_type: card.ironing },
   };
 }
 function cardFiles(base, objects) {
