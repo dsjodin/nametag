@@ -495,16 +495,13 @@ function plateFiles(base, objects) {
   return files;
 }
 
-// The card asks the slicer to iron its top (ironing_type is an object setting in Bambu Studio
-// and OrcaSlicer, read from the 3MF's model settings): the topmost surface only, the card's own
-// colour, when the colours are sunk below the face.
+// No print settings go into the file: ironing and everything else is set in the slicer.
 const cardFileName = (S = state) => safeName(`julkort ${S.cardName || ''}`.trim());
 function cardObject(card, S = state) {
   return {
     name: `Julkort ${S.cardName || ''}`.trim(),
     meshes: tagMeshes(card).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })),
     group: 'card',
-    config: { ironing_type: card.ironing },
   };
 }
 function cardFiles(base, objects) {

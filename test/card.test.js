@@ -130,12 +130,12 @@ describe('gift card', () => {
     expect(parseCardBatch('Anna Karin 1 000')).toEqual([{ name: 'Anna Karin', amount: '1000' }]);
   });
 
-  it('asks the slicer to iron the card in the 3MF', () => {
+  it('names the parts in the 3MF and leaves ironing to the slicer', () => {
     const c = buildCard(fonts, {});
     const meshes = tagMeshes(c).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh }));
-    const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes, config: { ironing_type: c.ironing } }]));
+    const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes }]));
     const conf = strFromU8(z['Metadata/model_settings.config']);
-    expect(conf).toContain('<metadata key="ironing_type" value="top"/>');
+    expect(conf).not.toContain('ironing');
     expect(conf).toContain('value="Chip"');
   });
 });
