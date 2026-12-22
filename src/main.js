@@ -11,12 +11,12 @@ const STORE = 'namnbricka-v1';
 const PALETTE = ['#ffffff', '#1d1d1f', '#e53935', '#f06292', '#ff9800', '#fdd835', '#43a047', '#1f7a4d', '#26a69a', '#1e88e5', '#3949ab', '#8e6cd8', '#b0bec5'];
 
 // Everything the app remembers: the name tag's settings, the gift card's, and which one is shown.
-const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag', cardV: 4 };
+const ALL = { ...DEFAULTS, ...CARD_DEFAULTS, product: 'tag', cardV: 5 };
 let state = { ...ALL };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
   // Cards saved with an older layer layout get the current thickness and depths.
-  if (saved && saved.cardV !== ALL.cardV) { delete saved.cardThickness; delete saved.cardDepthFront; delete saved.cardDepthBack; delete saved.cardRecess; }
+  if (saved && saved.cardV !== ALL.cardV) { delete saved.cardThickness; delete saved.cardDepthFront; delete saved.cardDepthBack; delete saved.cardRecess; delete saved.cardEmboss; }
   if (saved) state = { ...ALL, ...saved };
 } catch { /* ignore */ }
 if (!FONTS.some((f) => f.id === state.font)) state.font = DEFAULTS.font;
@@ -403,7 +403,9 @@ function renderInfo(tag) {
     rows.push(`Mått <b>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(tag.height)} mm</b> · ca <b>${fmt(tag.stats.grams)} g</b> PLA`);
     rows.push(tag.ironing === 'topmost'
       ? `Skriv ut med framsidan uppåt. Färgerna ligger ${fmt(tag.recess)} mm under ytan, så strykningen (ironing, översta ytan) tar bara kortets färg.`
-      : 'Skriv ut med framsidan uppåt och strykning (ironing) av alla toppytor.');
+      : tag.height > tag.baseHeight + 1e-6
+        ? `Skriv ut med framsidan uppåt och strykning (ironing) av alla toppytor (Top surfaces). Färgerna står ${fmt(tag.height - tag.baseHeight)} mm över ytan, som på namnbrickan.`
+        : 'Skriv ut med framsidan uppåt och strykning (ironing) av alla toppytor.');
     const used = new Set(tag.parts.map((p) => p.color.toLowerCase()));
     rows.push(`${used.size} färger, en per filament`);
     for (const w of tag.warnings) rows.push(`<span class="warn">${escapeHtml(w)}</span>`);
@@ -502,7 +504,6 @@ function cardObject(card, S = state) {
     name: `Julkort ${S.cardName || ''}`.trim(),
     meshes: tagMeshes(card).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh })),
     group: 'card',
-    // Concentric ironing follows the edges of the texts instead of stopping and starting at them.
     config: { ironing_type: card.ironing },
   };
 }

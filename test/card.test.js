@@ -14,7 +14,7 @@ const part = (c, name) => c.parts.find((p) => p.name === name);
 
 describe('gift card', () => {
   it('is a bank card in size, flat on both faces, with the colours inlaid', () => {
-    const c = buildCard(fonts, {});
+    const c = buildCard(fonts, { cardEmboss: 0, cardThickness: 1.4 });
     expect(c.bounds.w).toBeCloseTo(CARD_W, 1);
     expect(c.bounds.h).toBeCloseTo(CARD_H, 1);
     expect(c.height).toBeCloseTo(1.4, 5);
@@ -35,38 +35,43 @@ describe('gift card', () => {
   });
 
   it('sinks the colours a layer below the face, so ironing only touches the card colour', () => {
-    const c = buildCard(fonts, {});
+    const c = buildCard(fonts, { cardEmboss: 0, cardThickness: 1.4 });
     expect(c.ironing).toBe('topmost');
     for (const n of ['Text', 'Chip', 'Detaljer']) expect(part(c, n).z1).toBeCloseTo(c.height - 0.2, 5);
     expect(part(c, 'Kort, framsida').z1).toBeCloseTo(c.height, 5);
-    const flush = buildCard(fonts, { cardRecess: 0 });
+    const flush = buildCard(fonts, { cardEmboss: 0, cardRecess: 0, cardThickness: 1.4 });
     expect(flush.ironing).toBe('top');
     expect(part(flush, 'Text').z1).toBeCloseTo(flush.height, 5);
   });
 
-  it('is 1,4 mm with 0,6 mm of every colour and nothing stacked, and warns when thinner', () => {
+  it('raises the colours 0,4 mm above a 1,2 mm card, like the name tag, with nothing stacked', () => {
     const c = buildCard(fonts, {});
     const z = (name) => c.parts.filter((p) => p.name === name).map((p) => +(p.z1 - p.z0).toFixed(3));
-    expect(z('Text')).toEqual([0.6]);
-    expect(z('Chip')).toEqual([0.6]);
+    expect(c.ironing).toBe('top');
+    expect(c.baseHeight).toBeCloseTo(1.2, 5);
+    expect(c.height).toBeCloseTo(1.6, 5);
+    for (const n of ['Text', 'Chip', 'Detaljer']) expect(part(c, n).z1).toBeCloseTo(1.6, 5);
+    expect(z('Text')).toEqual([1.0]);
+    expect(z('Chip')).toEqual([1.0]);
     // The back's colours are 0,6 mm everywhere and end where the front's colours begin.
     expect(z('Baksida, text och fält')).toEqual([0.6]);
     const back = c.parts.filter((p) => p.face === 'back' && p.name !== 'Kort, baksida');
     const front = c.parts.filter((p) => p.face === 'front' && p.name !== 'Kort, framsida');
     expect(Math.max(...back.map((p) => p.z1))).toBeLessThanOrEqual(Math.min(...front.map((p) => p.z0)) + 1e-9);
     expect(buildCard(fonts, {}).warnings).toEqual([]);
-    expect(buildCard(fonts, { cardThickness: 1.2 }).warnings.some((w) => w.includes('skimra'))).toBe(true);
+    expect(buildCard(fonts, { cardThickness: 1.0 }).warnings.some((w) => w.includes('skimra'))).toBe(true);
     const thin = buildCard(fonts, { cardThickness: 0.8 });
-    expect(thin.height).toBeCloseTo(0.8, 5);
+    expect(thin.baseHeight).toBeCloseTo(0.8, 5);
     expect(thin.warnings.some((w) => w.includes('skimra'))).toBe(true);
   });
 
   it('fills every layer exactly once, with no gaps or overlaps between the parts', () => {
-    for (const o of [{}, { cardThickness: 1.0 }, { cardBack: false }, { cardRecess: 0 }]) {
+    for (const o of [{}, { cardThickness: 1.0 }, { cardBack: false }, { cardRecess: 0 }, { cardEmboss: 0 }]) {
       const c = buildCard(fonts, o);
       const r = 3.18;
       const cardArea = CARD_W * CARD_H - (4 - Math.PI) * r * r;
-      const top = c.parts.find((p) => p.name === 'Text').z1;
+      // Up to the colours' top or the face, whichever is lower: above, only raised colours or the face remain.
+      const top = Math.min(c.baseHeight, c.parts.find((p) => p.name === 'Text').z1);
       const levels = [...new Set(c.parts.flatMap((p) => [p.z0, p.z1]))].filter((v) => v <= top + 1e-9).sort((x, y) => x - y);
       for (const zz of levels.slice(1).map((v, i) => (v + levels[i]) / 2)) {
         const here = c.parts.filter((p) => p.z0 < zz && p.z1 > zz);
@@ -105,8 +110,8 @@ describe('gift card', () => {
 
   it('raises the text above the ironed face when it is embossed', () => {
     const c = buildCard(fonts, { cardEmboss: 0.4 });
-    expect(part(c, 'Text').z1).toBeCloseTo(1.8, 5);
-    expect(part(c, 'Chip').z1).toBeCloseTo(1.4, 5);
+    expect(part(c, 'Text').z1).toBeCloseTo(1.6, 5);
+    expect(part(c, 'Chip').z1).toBeCloseTo(1.6, 5);
     expect(c.ironing).toBe('top');
   });
 
@@ -130,7 +135,7 @@ describe('gift card', () => {
     const meshes = tagMeshes(c).map((m) => ({ name: m.name, color: m.color, mesh: m.mesh }));
     const z = unzipSync(build3MF([{ name: 'Julkort Arvid', meshes, config: { ironing_type: c.ironing } }]));
     const conf = strFromU8(z['Metadata/model_settings.config']);
-    expect(conf).toContain('<metadata key="ironing_type" value="topmost"/>');
+    expect(conf).toContain('<metadata key="ironing_type" value="top"/>');
     expect(conf).toContain('value="Chip"');
   });
 });

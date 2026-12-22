@@ -38,11 +38,11 @@ export const CARD_DEFAULTS = {
   cardCode: '2412',
   cardBackText: 'Kortet är ett bevis på din julklapp.\nPengarna kommer föras över till ditt bankkonto.',
   cardBackTextSize: 3.4,
-  cardThickness: 1.4,
+  cardThickness: 1.2,
   cardDepthFront: 0.8,
   cardDepthBack: 0.6,
   cardRecess: 0.2,
-  cardEmboss: 0,
+  cardEmboss: 0.4,
   cardFontMain: 'SpaceMono-Bold',
   cardFontBank: 'Barlow-Bold',
   cardFontSign: 'Pacifico-Regular',
@@ -361,8 +361,8 @@ export function buildCard(fonts, input) {
   add('Kort', S.cardColor, card, Math.max(db, 0), zf, db > 0 ? null : 'back');
   add('Kort, framsida', S.cardColor, diff(card, frontAll), Math.max(zf, db), zt, 'front');
   add('Text', S.cardTextColor, front.text, zf, zt - recess + emb, 'front');
-  add('Chip', S.cardChipColor, front.chip, zf, zt - recess, 'front');
-  add('Detaljer', S.cardDetailColor, front.detail, zf, zt - recess, 'front');
+  add('Chip', S.cardChipColor, front.chip, zf, zt - recess + emb, 'front');
+  add('Detaljer', S.cardDetailColor, front.detail, zf, zt - recess + emb, 'front');
   if (db > 0) {
     add('Baksida, text och fält', S.cardTextColor, backFree(back.text), 0, db, 'back');
     add('Baksida, text och fält', S.cardTextColor, backUnder(back.text), 0, Math.min(db, zf), 'back');

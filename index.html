@@ -498,7 +498,7 @@
 
       <section class="tab" data-tab="card-export" hidden>
         <h2>Utskrift</h2>
-        <p class="lead">Skriv ut med framsidan uppåt och strykning (ironing) av översta ytan. Färgerna ligger ett lager under ytan, så bara kortets färg stryks och blir slät. 3MF-filen ber slicern om det för kortet.</p>
+        <p class="lead">Skriv ut med framsidan uppåt och strykning (ironing) av alla toppytor (Top surfaces). Text, chip och mönster står 0,4 mm över ytan, som på namnbrickan, så varje färg stryks för sig. 3MF-filen ber slicern om det för kortet.</p>
         <label class="field">Kortets tjocklek <output></output>
           <input id="cardThickness" type="range" data-key="cardThickness" min="0.8" max="2.4" step="0.2" data-unit="mm" />
         </label>
@@ -513,10 +513,10 @@
           <label class="field">Färgerna under ytan (0: i nivå, då stryks alla färger) <output></output>
             <input id="cardRecess" type="range" data-key="cardRecess" min="0" max="0.4" step="0.2" data-unit="mm" />
           </label>
-          <label class="field">Präglad text, höjd över ytan (0: ingen) <output></output>
+          <label class="field">Färgerna över ytan (0: inte upphöjda) <output></output>
             <input id="cardEmboss" type="range" data-key="cardEmboss" min="0" max="0.8" step="0.2" data-unit="mm" />
           </label>
-          <p class="note">Färgdjupet på framsidan räknas från ytan och inkluderar lagret under ytan. Färgerna bör vara minst 0,6 mm tjocka för att täcka kortets färg. Där framsidan inte har någon färg går baksidans färger djupare. Med präglad text stryks alla toppytor.</p>
+          <p class="note">Färgdjupet på framsidan räknas från ytan och inkluderar lagret under ytan. Färgerna bör vara minst 0,6 mm tjocka för att täcka kortets färg. Där framsidan inte har någon färg går baksidans färger djupare. Med upphöjda färger stryks alla toppytor. Med färgerna under ytan stryks bara översta ytan.</p>
         </details>
         <div class="buttons">
           <button type="button" class="primary" id="dlCardPanel">Ladda ner 3MF</button>
